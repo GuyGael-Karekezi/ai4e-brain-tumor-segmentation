@@ -1,0 +1,93 @@
+{
+  "patient_id": "BraTS-GLI-00000-000",
+  "files": {
+    "t1n": {
+      "shape": [
+        240,
+        240,
+        155
+      ],
+      "spacing_mm": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "orientation": "LPS",
+      "data_type": "int16",
+      "shape_matches_t1n": true,
+      "affine_matches_t1n": true
+    },
+    "t1c": {
+      "shape": [
+        240,
+        240,
+        155
+      ],
+      "spacing_mm": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "orientation": "LPS",
+      "data_type": "int16",
+      "shape_matches_t1n": true,
+      "affine_matches_t1n": true
+    },
+    "t2w": {
+      "shape": [
+        240,
+        240,
+        155
+      ],
+      "spacing_mm": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "orientation": "LPS",
+      "data_type": "int16",
+      "shape_matches_t1n": true,
+      "affine_matches_t1n": true
+    },
+    "t2f": {
+      "shape": [
+        240,
+        240,
+        155
+      ],
+      "spacing_mm": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "orientation": "LPS",
+      "data_type": "int16",
+      "shape_matches_t1n": true,
+      "affine_matches_t1n": true
+    },
+    "seg": {
+      "shape": [
+        240,
+        240,
+        155
+      ],
+      "spacing_mm": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "orientation": "LPS",
+      "data_type": "float32",
+      "shape_matches_t1n": true,
+      "affine_matches_t1n": true
+    }
+  },
+  "segmentation_labels": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+  ],
+  "labels_are_whole_numbers": true,
+  "labels_are_expected": true
+}

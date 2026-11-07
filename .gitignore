@@ -1,0 +1,27 @@
+# MRI datasets and generated arrays
+/data/*
+!/data/processed/
+/data/processed/*
+!/data/processed/manifests/
+!/data/processed/quality_control/
+*.zip
+*.nii
+*.nii.gz
+*.npy
+*.npz
+
+# Local notebook history and generated files
+/brain_tumor_segmentation_project.archive_*.ipynb
+/brain_tumor_segmentation_project.local_outputs.ipynb
+/.ipynb_checkpoints/
+/tmp/
+__pycache__/
+*.py[cod]
+
+# LaTeX build files
+/Report/*.aux
+/Report/*.bbl
+/Report/*.blg
+/Report/*.log
+/Report/*.out
+/Report/*.pdf

@@ -1,0 +1,22 @@
+{
+    "dataset": "BraTS-Africa",
+    "cohort": "95_Glioma",
+    "validated_at": "2026-10-30T14:57:29",
+    "patients_validated": 95,
+    "number_of_issues": 0,
+    "issues": [],
+    "shapes": {
+        "(240, 240, 155)": 95
+    },
+    "voxel_spacings": {
+        "(1.0, 1.0, 1.0)": 95
+    },
+    "orientations": {
+        "RAS": 93,
+        "LPS": 2
+    },
+    "segmentation_label_sets": {
+        "(np.int64(0), np.int64(1), np.int64(2), np.int64(3))": 88,
+        "(np.int64(0), np.int64(2), np.int64(3))": 7
+    }
+}
