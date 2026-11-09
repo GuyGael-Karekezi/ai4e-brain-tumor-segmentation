@@ -22,6 +22,9 @@ an untouched test set for subsequent development.
 experiments/guy-elvis/
   README.md
   baseline.ipynb                  Training and evaluation actions
+  results.csv                     One row per method dataset and evaluation split
+  figures/                        Aggregate plots with no MRI previews
+  scripts/summarize_results.py     Regenerate results.csv and plots
   baseline.py                     U-Net loss sampler metrics and training loop
   baseline_workflow.py             Readable notebook actions using prepared data
   baseline_inference.py            Saved-model loading and MRI prediction
@@ -217,6 +220,8 @@ No long training or cache preparation runs automatically when importing a module
 
 ## Recorded results
 
+[results.csv](results.csv) is the compact experiment index requested for this directory. It includes the dataset, validation/test split, evaluated patients and scans, WT/TC/ET/mean Dice, selected epoch, checkpoint path, seed, and split-manifest fingerprint. Source validation has 130 scans from 114 subjects; its Dice is averaged over scans. African validation and test each contain 19 patients, with separate rows for each model.
+
 These tables describe Elvis's completed run, not a rerun of the main project
 notebook. All methods use the same 19 African test patients. WT = labels 1/2/3,
 TC = labels 1/3, and ET = label 3. Higher Dice is better.
@@ -261,6 +266,18 @@ Aggregate summaries, histories and configurations without patient identifiers ar
 under `results/`. Detailed patient records remain local.
 `results/final_protocol.json` fingerprints the original selected checkpoints;
 portable model files have their own checksums in `model_bundle_manifest.json`.
+
+## Aggregate figures
+
+![African test Dice across label budgets](figures/test_dice_by_budget.png)
+
+![Source and African validation curves](figures/training_validation_curves.png)
+
+The figures show aggregate results only. Source and target validation appear in separate panels because they use different cohorts. Regenerate the CSV and plots with:
+
+`ash
+python scripts/summarize_results.py
+`
 
 ## Tests
 
