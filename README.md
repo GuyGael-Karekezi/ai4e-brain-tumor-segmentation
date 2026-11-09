@@ -20,7 +20,7 @@ These are **validation** results, not test results. Dice measures overlap; highe
 - `data/processed/manifests/`: patient lists and fixed split assignments. Use these same splits for fair comparisons.
 - `data/processed/quality_control/`: saved file and geometry checks.
 - `results/`: compact CSV tables exported from the notebook's saved validation outputs. See its README for metric definitions and limits.
-- `experiments/guy/`: a separate place for Guy's baseline and other experiments; see its README before adding files.
+- `experiments/guy-elvis/`: a separate place for Guy Elvis's baseline and other experiments; see its README before adding files.
 - `Report/main.tex` and `Report/references.bib`: report source.
 
 ## Data and model files
