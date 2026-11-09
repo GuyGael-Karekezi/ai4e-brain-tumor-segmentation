@@ -1,0 +1,19 @@
+{
+  "cache_root": "../../data/cache",
+  "output_root": "outputs/baseline",
+  "run_name": "unet2d_b16_seed42_v1",
+  "seed": 42,
+  "base_channels": 16,
+  "batch_size": 4,
+  "inference_batch_size": 4,
+  "source_epochs": 30,
+  "source_samples_per_epoch": 8192,
+  "source_learning_rate": 0.001,
+  "adaptation_epochs": 20,
+  "adaptation_samples_per_epoch": 2048,
+  "adaptation_learning_rate": 0.0001,
+  "weight_decay": 1e-05,
+  "small_max_mm3": 1000,
+  "small_min_coverage": 0.1,
+  "data_project_root": "../.."
+}

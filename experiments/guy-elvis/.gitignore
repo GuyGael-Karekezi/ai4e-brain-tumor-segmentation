@@ -1,0 +1,18 @@
+# The shared repository keeps weights outside Git. Install the model asset locally.
+/models/
+/outputs/
+/predictions/
+/.venv/
+/.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+*.pt
+*.pth
+*.ckpt
+*.zip
+*.nii
+*.nii.gz
+*.npy
+*.npz
+.env
+.env.*

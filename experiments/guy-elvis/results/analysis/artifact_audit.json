@@ -1,0 +1,26 @@
+[
+  {
+    "method": "source_only",
+    "test_patients": 19,
+    "artifacts_match": true,
+    "test_ids_disjoint_from_training_and_validation": true
+  },
+  {
+    "method": "standard_ft_5",
+    "test_patients": 19,
+    "artifacts_match": true,
+    "test_ids_disjoint_from_training_and_validation": true
+  },
+  {
+    "method": "standard_ft_10",
+    "test_patients": 19,
+    "artifacts_match": true,
+    "test_ids_disjoint_from_training_and_validation": true
+  },
+  {
+    "method": "standard_ft_20",
+    "test_patients": 19,
+    "artifacts_match": true,
+    "test_ids_disjoint_from_training_and_validation": true
+  }
+]

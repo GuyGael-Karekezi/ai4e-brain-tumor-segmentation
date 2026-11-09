@@ -1,0 +1,40 @@
+{
+  "seed": 42,
+  "base_channels": 16,
+  "batch_size": 4,
+  "inference_batch_size": 4,
+  "epochs": 30,
+  "samples_per_epoch": 8192,
+  "learning_rate": 0.001,
+  "weight_decay": 1e-05,
+  "stage": "source",
+  "train_count": 1121,
+  "validation_count": 130,
+  "manifest_sha256": {
+    "brats_africa_adaptation_10.csv": "cb0f5c58148fcb10340b255cc4fc5ca8709e2202ce048e644547bacc92e28259",
+    "brats_africa_adaptation_20.csv": "dbd485ae909a2328963cffcff6f8cd87d9e110b57f8987825d0ae47e481d276f",
+    "brats_africa_adaptation_5.csv": "e8a54fbe8092b642c8800a3169f0a005590ff4ee8b6b33a3bc178132954444c7",
+    "brats_africa_glioma_manifest.csv": "cc4512e2ce54142f0879d85b6de648ddc4d10bcb322abfeb44878ef4c1a2c237",
+    "brats_africa_glioma_splits.csv": "4c6bac4d2cdef0fe3fad9a267cb0082a647656d7a693fa309abb4e2bee5101ae",
+    "brats_gli_source_manifest.csv": "6556ec2fd2501bda5399cd9cf05d2f5ac1addd2bc2b024e37b17dbebe7a034ef",
+    "brats_gli_source_splits.csv": "266c17f4248361644f126a0af06110adfda8ca2afbab20cdc32121cda551beba",
+    "brats_gli_zip_inventory.csv": "475dd6ed044b58483c825465f96d02e2d50f3a879495448937c2e4c2d4cd42b3"
+  },
+  "environment": {
+    "python": "3.12.13",
+    "torch": "2.5.1",
+    "numpy": "2.0.1",
+    "device": "cuda"
+  },
+  "preprocessing": "ras-nonzero-zscore-v1",
+  "modalities": [
+    "t1n",
+    "t1c",
+    "t2w",
+    "t2f"
+  ],
+  "sampling": "50% positive and 50% negative slices, with replacement",
+  "loss": "foreground soft Dice + four-class cross-entropy",
+  "augmentation": "paired flips/90-degree rotations; MRI scale/shift",
+  "checkpoint_metric": "patient mean WT/TC/ET Dice; both-empty=1"
+}

@@ -1,0 +1,17 @@
+{
+  "checkpoints": {
+    "source_only": "d32e1ec1fe051fb33716ceecb6b156a260bae6f4e001b7ada2f69e6c4f60046b",
+    "standard_ft_5": "9ca7649f1fded32c38e8bc7dfc3a26416e275e439cfe2013b79db006878bfaa5",
+    "standard_ft_10": "26cc7dbe69932f872a3032760d48f99e7d59876b2a64196537ee38c51c82bc03",
+    "standard_ft_20": "ec03eab1db2869cf1f49d5dc7bdd8a9a11e9995aa8e057f7cedb3757ccf3eaed"
+  },
+  "test_count": 19,
+  "small_max_mm3": 1000,
+  "small_min_coverage": 0.1,
+  "dice_both_empty": 1,
+  "hd95_one_empty": "infinity",
+  "hd95_both_empty": "undefined",
+  "small_connectivity": 26,
+  "small_matching": "reference-component coverage",
+  "postprocessing": "none"
+}
