@@ -1,0 +1,5 @@
+method,patients,best_epoch,wt,tc,et,mean_dice,gain_pp,patients_improved
+source only,0,10,0.8290,0.6866,0.7665,0.7607,0.0000,0
+5 patients,5,7,0.7767,0.7325,0.7424,0.7505,-1.0167,11
+10 patients,10,13,0.8098,0.7237,0.7443,0.7593,-0.1444,12
+20 patients,20,18,0.8082,0.7610,0.7706,0.7799,1.9229,14

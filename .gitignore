@@ -9,6 +9,11 @@
 *.nii.gz
 *.npy
 *.npz
+*.pt
+*.pth
+*.ckpt
+.env
+.env.*
 
 # Local notebook history and generated files
 /brain_tumor_segmentation_project.archive_*.ipynb

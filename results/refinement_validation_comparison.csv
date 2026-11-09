@@ -1,0 +1,7 @@
+variant,patients,best_epoch,wt,tc,et,mean_dice,gain_vs_source_pp,gain_vs_standard_pp,patients_better_than_standard
+uniform_head,5,10,0.7519,0.6874,0.7022,0.7139,-4.6852,-3.6686,3
+size_aware_head,5,10,0.7518,0.6870,0.7018,0.7135,-4.7163,-3.6996,3
+uniform_head,10,6,0.7616,0.6867,0.7092,0.7192,-4.1526,-4.0082,2
+size_aware_head,10,6,0.7615,0.6865,0.7091,0.7190,-4.1680,-4.0237,2
+uniform_head,20,6,0.7591,0.6845,0.7115,0.7183,-4.2363,-6.1592,1
+size_aware_head,20,6,0.7588,0.6840,0.7108,0.7179,-4.2852,-6.2080,1
