@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "filename": "brain_tumor_baseline_models_v1.zip",
+  "bytes": 57735134,
+  "sha256": "15e95f00c81a87b401f3236fbae4f98ce91c8e674dddca61877f9c55204869c9",
+  "download_url": null,
+  "files": [
+    {
+      "path": "models/source/README.md",
+      "bytes": 669,
+      "sha256": "4a908ae36d3b622acf8f235f8761721e859b0ab3ca76515e474de54c8cc6f99d"
+    },
+    {
+      "path": "models/source/best.pt",
+      "bytes": 7795158,
+      "sha256": "2e11121ca0cbd8a6ec9f43f61c48d501924144a99ae965400774982da0144bd7"
+    },
+    {
+      "path": "models/source/inference.py",
+      "bytes": 4145,
+      "sha256": "85f37574ca1562a212478e3338afbb38935730e15889089e21ac58e866fda476"
+    },
+    {
+      "path": "models/source/model.py",
+      "bytes": 1853,
+      "sha256": "f29810c0239cadd7fb82c8850a4abbcfbc08d8b13f187d246db70dee299f0da9"
+    },
+    {
+      "path": "models/source/model_info.json",
+      "bytes": 2882,
+      "sha256": "e0916ca1f16b34736b9466c9c1418fa6a61d3f942c661ad392392bec83bb1e06"
+    },
+    {
+      "path": "models/source/requirements.txt",
+      "bytes": 41,
+      "sha256": "0fd681632acd36a1bc391ef0ed72769b852e9b8297bee48b34c85d44222dfcec"
+    },
+    {
+      "path": "models/source/weights.pt",
+      "bytes": 7793954,
+      "sha256": "1e6a8188d9f7f6e7519a6ba6fbd97c6b51ac96da34dbfa27d68dc4bc3ca69646"
+    },
+    {
+      "path": "models/standard_ft_10/README.md",
+      "bytes": 669,
+      "sha256": "4a908ae36d3b622acf8f235f8761721e859b0ab3ca76515e474de54c8cc6f99d"
+    },
+    {
+      "path": "models/standard_ft_10/best.pt",
+      "bytes": 7795222,
+      "sha256": "e65e04fcc1d75db83b004c72a7898feac7c8f259a82737ad15592977f462aedc"
+    },
+    {
+      "path": "models/standard_ft_10/inference.py",
+      "bytes": 4145,
+      "sha256": "85f37574ca1562a212478e3338afbb38935730e15889089e21ac58e866fda476"
+    },
+    {
+      "path": "models/standard_ft_10/model.py",
+      "bytes": 1853,
+      "sha256": "f29810c0239cadd7fb82c8850a4abbcfbc08d8b13f187d246db70dee299f0da9"
+    },
+    {
+      "path": "models/standard_ft_10/model_info.json",
+      "bytes": 2992,
+      "sha256": "46f46af0bfc1d532a61211570dd5313b5be0dfde03884ea53441b3024ce60187"
+    },
+    {
+      "path": "models/standard_ft_10/requirements.txt",
+      "bytes": 41,
+      "sha256": "0fd681632acd36a1bc391ef0ed72769b852e9b8297bee48b34c85d44222dfcec"
+    },
+    {
+      "path": "models/standard_ft_10/weights.pt",
+      "bytes": 7793954,
+      "sha256": "2dccc4de2e1de29a0ef5dead456c158c977c0335a74a1702a2172ecfa28d30ad"
+    },
+    {
+      "path": "models/standard_ft_20/README.md",
+      "bytes": 669,
+      "sha256": "4a908ae36d3b622acf8f235f8761721e859b0ab3ca76515e474de54c8cc6f99d"
+    },
+    {
+      "path": "models/standard_ft_20/best.pt",
+      "bytes": 7795222,
+      "sha256": "f2ccd9ff95ddb08e128f381d01d29c3c4ab26db182ed703de7c341bc537af218"
+    },
+    {
+      "path": "models/standard_ft_20/inference.py",
+      "bytes": 4145,
+      "sha256": "85f37574ca1562a212478e3338afbb38935730e15889089e21ac58e866fda476"
+    },
+    {
+      "path": "models/standard_ft_20/model.py",
+      "bytes": 1853,
+      "sha256": "f29810c0239cadd7fb82c8850a4abbcfbc08d8b13f187d246db70dee299f0da9"
+    },
+    {
+      "path": "models/standard_ft_20/model_info.json",
+      "bytes": 2993,
+      "sha256": "279f7d0e8d73bfcb43d3b06fc548b75716dcd3214c82004a3f59094cc65bcb93"
+    },
+    {
+      "path": "models/standard_ft_20/requirements.txt",
+      "bytes": 41,
+      "sha256": "0fd681632acd36a1bc391ef0ed72769b852e9b8297bee48b34c85d44222dfcec"
+    },
+    {
+      "path": "models/standard_ft_20/weights.pt",
+      "bytes": 7793954,
+      "sha256": "95fe64e2b0e195b842c2b31484409bbd9728313bad6ab3226fe7b368233da0ca"
+    },
+    {
+      "path": "models/standard_ft_5/README.md",
+      "bytes": 669,
+      "sha256": "4a908ae36d3b622acf8f235f8761721e859b0ab3ca76515e474de54c8cc6f99d"
+    },
+    {
+      "path": "models/standard_ft_5/best.pt",
+      "bytes": 7795222,
+      "sha256": "66a25c14a751d99146fa9a442ad62e934b3d1e1507efa1c23d60f2da9ab3931a"
+    },
+    {
+      "path": "models/standard_ft_5/inference.py",
+      "bytes": 4145,
+      "sha256": "85f37574ca1562a212478e3338afbb38935730e15889089e21ac58e866fda476"
+    },
+    {
+      "path": "models/standard_ft_5/model.py",
+      "bytes": 1853,
+      "sha256": "f29810c0239cadd7fb82c8850a4abbcfbc08d8b13f187d246db70dee299f0da9"
+    },
+    {
+      "path": "models/standard_ft_5/model_info.json",
+      "bytes": 2988,
+      "sha256": "71b299932faf65b23a219013242c5d692eda9eb55511eb342cb951c398cd7ff2"
+    },
+    {
+      "path": "models/standard_ft_5/requirements.txt",
+      "bytes": 41,
+      "sha256": "0fd681632acd36a1bc391ef0ed72769b852e9b8297bee48b34c85d44222dfcec"
+    },
+    {
+      "path": "models/standard_ft_5/weights.pt",
+      "bytes": 7793954,
+      "sha256": "21bd062a04f0ba04a4a6f8517daa5e268abaf5962fabb5e9365a3d137e3b2f92"
+    }
+  ]
+}

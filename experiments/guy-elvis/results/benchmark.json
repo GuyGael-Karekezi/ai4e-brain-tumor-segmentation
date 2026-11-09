@@ -1,0 +1,7 @@
+{
+  "steps": 10,
+  "seconds_per_step": 0.19935855001676828,
+  "estimated_training_seconds_per_epoch": 408.28631043434143,
+  "peak_gpu_gib": 0.2078108787536621,
+  "estimated_full_source_validation_seconds": 135.9306259988807
+}
