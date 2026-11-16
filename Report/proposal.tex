@@ -1,0 +1,87 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 04-655 A: AI for Engineers, Fall 2026
+% Project Proposal -- uses the original course template setup without alteration.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm, headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\urlstyle{same}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\setlist{nosep, leftmargin=*}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 04-655 A: AI for Engineers, Fall 2026}
+\fancyhead[R]{\small Project Proposal}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+\begin{center}
+  {\LARGE\bfseries Size-Aware, Label-Efficient Brain Tumor Segmentation for African MRI\par}
+  \vspace{8pt}
+  {\normalsize
+  Odunayo Akinlade (oakinlad), Elvis Guy Bakunzi (ebakunzi),\\
+  Ishimwe Guy Gael (iguygael), Sharon Kariuki (skariuki),\\
+  Ifedapo Olusanya (iolusany)\\[3pt]
+  Group 11: Healthcare \& Medical Technology\\[3pt]
+  October 30, 2026\par}
+\end{center}
+\vspace{4pt}
+
+\section{Introduction}\label{sec:intro}
+Brain and central nervous system cancers are a significant health concern: GLOBOCAN 2022 estimated \textbf{321,731 new cases and 248,500 deaths worldwide}, including \textbf{19,289 new cases and 15,877 deaths in Africa} \cite{iarc2022}. Accurate outlining of brain tumors on magnetic resonance imaging (MRI) supports clinical assessment, treatment planning, and disease monitoring. Deep learning enables automated tumor segmentation, yet performance can vary between hospitals because of differences in scanners, acquisition protocols, and image quality. This is especially relevant in Sub-Saharan Africa, where annotated medical-imaging data remain scarce; BraTS-Africa includes \textbf{146 expert-annotated patient cases} from Nigerian institutions \cite{bratsafrica2025,tcia2024}.
+
+Prior research has explored adapting pretrained segmentation models to African MRI with stratified fine-tuning \cite{parida2024} and uncertainty-guided selection with limited labels \cite{zheng2026}. Our project investigates a focused improvement: \emph{can a lightweight, size-aware refinement component improve segmentation of small or difficult tumor regions when only a few annotated African scans are available?} We will compare the approach against established fine-tuning baselines, with particular attention to label efficiency, small-region sensitivity, and computational cost.
+
+\section{Problem Statement}\label{sec:problem}
+Models developed on non-African MRI may generalize imperfectly to African clinical images, while obtaining additional expert tumor masks is costly. We will first train a source 2D U-Net on BraTS-GLI and then adapt its weights using only 5, 10, or 20 labeled African glioma cases. The U-Net takes the four MRI sequences as input channels and produces an initial four-class probability map. Our proposed \emph{size-aware refinement head} concatenates this probability map with the final U-Net decoder features and predicts a small residual correction to the segmentation logits. During training, a component-size weight map computed from the ground-truth mask gives greater loss weight to small tumor components; at inference, the head uses only MRI-derived features and probabilities. We expect the head to recover small enhancing or core regions that standard fine-tuning misses, while preserving whole-tumor performance. We will compare it with equally budgeted standard fine-tuning and run an ablation without the refinement head and size-aware weighting.
+
+\section{Data}\label{sec:data}
+\textbf{Source domain.} We will use the BraTS 2023 Adult Glioma (BraTS-GLI) training dataset, distributed through Synapse as file \texttt{syn51514132} \cite{brats2023gli}. This is the currently accessible replacement for the older BraTS 2021 release named in our initial proposal. We have obtained the 12.27~GiB training archive after completing Synapse registration and access requirements. It contains 1,251 cases, each with four co-registered, skull-stripped MRI sequences---native T1 (\texttt{t1n}), post-contrast T1 (\texttt{t1c}), T2-weighted (\texttt{t2w}), and T2-FLAIR (\texttt{t2f})---and an expert segmentation mask. The source U-Net will be trained by our team on a patient-level training split of these cases, with a separate source validation split; it will not rely on an unspecified external checkpoint. The 2023 convention encodes enhancing tumor with label 3 rather than the legacy label 4.
+
+\textbf{African target domain.} BraTS-Africa is hosted by The Cancer Imaging Archive (TCIA) and contains 146 processed, expert-annotated cases collected at six Nigerian diagnostic centers \cite{bratsafrica2025,tcia2024}. The collection consists of 95 glioma cases and 51 other intracranial neoplasms. Our domain-adaptation experiments use only the 95 glioma cases so that the target pathology matches BraTS-GLI. We downloaded and inspected all 730 released \texttt{.nii.gz} files: every patient has the four MRI sequences and one segmentation mask. All 95 glioma cases have shape $240\times240\times155$, 1~mm isotropic spacing, and valid labels 0--3. Ninety-three use RAS orientation and two use LPS; the preprocessing pipeline will convert all modalities and masks to RAS without altering the raw files. We will use only these publicly released, de-identified processed images.
+
+\textbf{Cohort construction and leakage control.} We created fixed patient-level partitions of 57 adaptation, 19 validation, and 19 untouched test cases, stratified by the four centers represented in the glioma subset; there is no patient overlap. Within the adaptation pool, patients were shuffled reproducibly within center using seed 42. The 5-, 10-, and 20-case budgets are nested, so every 5-case patient is retained at 10 cases and every 10-case patient at 20 cases. All four centers appear in every budget; the center allocations (CRV/LASUTH/MEDHUB/NKDC) are 1/1/1/2, 3/1/1/5, and 6/1/3/10, respectively. Fixed CSV manifests record all paths, metadata, partitions, and selections. This design isolates the effect of adding labels, prevents leakage, and keeps validation and test cases identical across methods.
+
+\section{Project Plan and Timeline}\label{sec:plan}
+Using Python, PyTorch, and MONAI, we will stack the four modalities as input channels, standardize orientation and nonzero brain intensities, and reconstruct patient-level 3D predictions for evaluation. To keep the project feasible on a single institutional or Colab-class GPU, the guaranteed baseline is a 2D slice-wise U-Net trained on source cases using mixed precision; this permits use of the full source cohort without loading complete 3D volumes into GPU memory. A 3D patch-based model is an optional extension only if an initial resource benchmark confirms sufficient GPU time and memory. We will compare source-only inference, standard fine-tuning, and size-aware refinement at each label budget using Dice, HD95, small-region recall, and compute cost. We will repeat low-label sampling with additional seeds if time permits and run ablations of the refinement head and size-aware weighting. \textbf{Provisional roles:} Odunayo--data and splits; Elvis--baseline; Ishimwe--refinement module; Sharon--evaluation; Ifedapo--error analysis and reproducibility; all members--writing and presentation. If refinement does not help, we will report the controlled low-label results and failure analysis rather than claim an unsupported improvement. Deliverables are code, fixed manifests, comparison tables, error analysis, report, and slides.
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{Project timeline and responsibilities.}
+  \label{tab:timeline}
+  \begin{tabularx}{\linewidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Week} & \textbf{Milestone and Deliverable} & \textbf{Lead} \\
+    \midrule
+    10 & Complete access, quality checks, manifests, and target splits & Odunayo \\
+    11 & Preprocess source data; train source 2D U-Net baseline & Elvis \\
+    12 & Implement size-aware refinement; 5/10/20-case adaptation & Ishimwe \\
+    13 & Controlled comparisons, ablations, failure/error analysis & Sharon + Ifedapo \\
+    14 & Final metrics, reproducibility checks, report and slides & All \\
+    15 & Final project presentation and code handoff & All \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\clearpage
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
