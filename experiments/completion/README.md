@@ -26,7 +26,7 @@ Your 5-, 10- and 20-patient runs are the standard fine-tuning baseline for the s
 
 ## Size-aware experiments (Experiment B) on Colab Pro
 
-Use `colab_size_aware.ipynb` in the same Drive folder, after the Experiment A runs have finished. It runs the size-weighted, refinement-head and combined variants at 5, 10 and 20 patients (3 draws each) plus the pilot-loss diagnosis: about 6 hours on an L4 GPU.
+Use `colab_size_aware.ipynb` in the same Drive folder, after the Experiment A runs have finished. The repository is private, so put the project code in the Drive folder as `ai4e_repo_for_drive.zip` (the repository folder zipped without `.git`); the notebook unpacks it. It runs the size-weighted, refinement-head and combined variants at 5, 10 and 20 patients (3 draws each) plus the pilot-loss diagnosis: about 6 hours on an L4 GPU.
 
 1. **Runtime → Change runtime type → L4 GPU**, then **Runtime → Run all**. The notebook checks that the 9 standard runs at 5, 10 and 20 patients are in `runs/`.
 2. Stage 1 (12 runs) trains the two tuning runs, the refinement-head runs and the diagnosis run. The notebook then picks the size-weight strength with `choose-boost` and records it in `results_size_aware/chosen_size_boost.json`. Stage 2 (17 runs) trains the size-weighted and combined runs with that strength.
