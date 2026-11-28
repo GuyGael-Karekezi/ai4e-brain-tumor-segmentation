@@ -24,6 +24,17 @@ Use `colab_label_efficiency.ipynb`. It runs the 16 Experiment A runs in one Cola
 
 Your 5-, 10- and 20-patient runs are the standard fine-tuning baseline for the size-aware experiments. Share `draws.csv` and the `runs/standard_b05_*`, `standard_b10_*`, `standard_b20_*` folders with the teammates running Experiment B, so they compare on the same patients instead of retraining them.
 
+## Size-aware experiments (Experiment B) on Colab Pro
+
+Use `colab_size_aware.ipynb` in the same Drive folder, after the Experiment A runs have finished. It runs the size-weighted, refinement-head and combined variants at 5, 10 and 20 patients (3 draws each) plus the pilot-loss diagnosis: about 6 hours on an L4 GPU.
+
+1. **Runtime → Change runtime type → L4 GPU**, then **Runtime → Run all**. The notebook checks that the 9 standard runs at 5, 10 and 20 patients are in `runs/`.
+2. Stage 1 (12 runs) trains the two tuning runs, the refinement-head runs and the diagnosis run. The notebook then picks the size-weight strength with `choose-boost` and records it in `results_size_aware/chosen_size_boost.json`. Stage 2 (17 runs) trains the size-weighted and combined runs with that strength.
+3. If Colab disconnects, reconnect and **Run all** again. Finished runs are skipped, and the strength is chosen again from the same tuning runs.
+4. The last cell writes the paired comparisons with standard fine-tuning, Dice by tumour size and the curves to `MyDrive/AI4E_completion/results_size_aware/`, leaving `results/` unchanged.
+
+Record the chosen strength in `protocol.json` afterwards with `python run.py choose-boost --runs-root <runs folder> --write`, and commit it.
+
 ## Whole plan across several Kaggle accounts
 
 The rest of this file runs Experiments A and B together, split over five Kaggle accounts with `kaggle_runner.ipynb`.
