@@ -699,7 +699,7 @@ def run_task(task, ctx, log=print):
     else:
         b.atomic_json(run_dir / "config.json", config)
         if spec["head"]:
-            # Step 0, built in: an untrained head must not change the base model.
+            # Sanity check: an untrained head must not change the base model.
             base_only = RefinedUNet(protocol["base_channels"], False).to(device)
             base_only.base.load_state_dict(model.base.state_dict())
             check_ids = ctx.validation_ids[:3]

@@ -18,7 +18,6 @@ Use `colab_label_efficiency.ipynb`. It runs the 16 Experiment A runs in one Cola
 1. In Google Drive, create `MyDrive/AI4E_completion/` containing:
    - `95_Glioma/`: the 95 patient folders from Box `project/data/raw/BraTS-Africa/95_Glioma/`;
    - `best.pt`: the **source** model from `models/source/` in Elvis's `brain_tumor_baseline_models_v1.zip`, at the top of the folder or in `source/`. The notebook checks its SHA-256 against `experiments/guy-elvis/model_bundle_manifest.json` and stops if it is a fine-tuned model or an unknown file;
-   - `ai4e_repo_for_drive.zip`: the project code, uploaded as is (the notebook unpacks it), until the branch is on GitHub.
 2. Open the notebook in Colab (**File → Upload notebook**). Choose **Runtime → Change runtime type → L4 GPU** (or T4), then **Runtime → Run all**.
 3. If Colab disconnects, reconnect and **Run all** again. Finished runs are skipped; an interrupted run resumes from its last epoch.
 4. The last cell writes the report tables, `annotation_savings.json` and `label_efficiency_curve.png` to `MyDrive/AI4E_completion/results/`. The `describe-data` table (tumour volume, centre and scanner per patient) goes to `results/data/`.
@@ -40,7 +39,6 @@ The rest of this file runs Experiments A and B together, split over five Kaggle 
 1. Make a folder with the 95 patient folders and a `source/` folder containing `best.pt`. Zip it.
 2. On Kaggle: **Datasets → New Dataset**, upload the zip, keep it **Private**, name it e.g. `ai4e-africa-glioma`.
 3. Dataset page → **Settings → Sharing**: add each teammate's Kaggle username.
-4. Make sure this branch is on GitHub (the runner clones it). If it is not pushed yet, also add the repository folder (without `.git`) to the dataset; the runner uses that copy instead.
 
 ### Stage 1 (everyone, in parallel)
 
