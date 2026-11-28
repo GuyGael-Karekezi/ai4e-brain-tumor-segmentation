@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "frozen_on": "2026-11-28",
+  "base_channels": 16,
+  "epochs": 20,
+  "samples_per_epoch": 2048,
+  "batch_size": 4,
+  "inference_batch_size": 8,
+  "learning_rate": 0.0001,
+  "head_learning_rate": 0.001,
+  "weight_decay": 1e-05,
+  "gradient_clip": 5.0,
+  "base_seed": 42,
+  "draws": 3,
+  "budgets_A": [
+    5,
+    10,
+    20,
+    40,
+    57
+  ],
+  "budgets_B": [
+    5,
+    10,
+    20
+  ],
+  "size_boost_candidates": [
+    2.0,
+    5.0
+  ],
+  "tune_budget": 20,
+  "size_boost": null,
+  "small_max_mm3": 1000.0,
+  "found_min_coverage": 0.1,
+  "island_min_mm3": 1000.0,
+  "checkpoint_metric": "validation macro Dice (mean of WT/TC/ET patient Dice)",
+  "boost_selection": "higher validation macro Dice at tune_budget patients, draw 0; ties -> smaller boost",
+  "variants": {
+    "standard": {
+      "head": false,
+      "size_weights": false,
+      "frozen_base": false,
+      "loss": "dice_ce"
+    },
+    "size_weight": {
+      "head": false,
+      "size_weights": true,
+      "frozen_base": false,
+      "loss": "dice_ce"
+    },
+    "head": {
+      "head": true,
+      "size_weights": false,
+      "frozen_base": false,
+      "loss": "dice_ce"
+    },
+    "head_size": {
+      "head": true,
+      "size_weights": true,
+      "frozen_base": false,
+      "loss": "dice_ce"
+    },
+    "pilot_head": {
+      "head": true,
+      "size_weights": false,
+      "frozen_base": true,
+      "loss": "pilot_balanced_ce"
+    }
+  }
+}
