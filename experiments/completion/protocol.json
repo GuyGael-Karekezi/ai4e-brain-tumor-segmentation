@@ -29,7 +29,7 @@
     5.0
   ],
   "tune_budget": 20,
-  "size_boost": null,
+  "size_boost": 5.0,
   "small_max_mm3": 1000.0,
   "found_min_coverage": 0.1,
   "island_min_mm3": 1000.0,
