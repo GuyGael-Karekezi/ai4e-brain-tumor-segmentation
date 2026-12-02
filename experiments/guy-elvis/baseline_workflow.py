@@ -310,28 +310,56 @@ class Project:
         b.plot_patient(model, cache / patient, self.device, self.settings['inference_batch_size'])
         plt.show()
 
-    def export_model(self, method='source'):
+    def export_model(self, method="source"):
         """Save weights, architecture, preprocessing contract, loader, and a ZIP."""
-        if method not in ('source', 'standard_ft_5', 'standard_ft_10', 'standard_ft_20'):
-            raise ValueError('Unknown method')
-        checkpoint_path = self.run / method / 'best.pt'
+        if method not in ("source", "standard_ft_5", "standard_ft_10", "standard_ft_20",
+                          "size_weighted_ft_5", "size_weighted_ft_10", "size_weighted_ft_20",
+                          "context_25d_ft_20", "context_25d_oversampled_ft_20"):
+            raise ValueError("Unknown method")
+        checkpoint_path = self.run / method / "best.pt"
         if not checkpoint_path.exists():
-            raise FileNotFoundError('No trained checkpoint exists yet; train the method before exporting')
-        checkpoint = torch.load(checkpoint_path, map_location='cpu', weights_only=True)
-        folder = self.run / 'exports' / method
+            raise FileNotFoundError("No trained checkpoint exists yet; train the method before exporting")
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+        folder = self.run / "exports" / method
         folder.mkdir(parents=True, exist_ok=True)
-        b.save_checkpoint(folder / 'weights.pt', checkpoint['model'])
-        architecture = 'from torch import nn\nimport torch\n\n' + inspect.getsource(b.ConvBlock) + '\n\n' + inspect.getsource(b.UNet2D)
-        (folder / 'model.py').write_text(architecture, encoding='utf-8')
-        shutil.copyfile(Path(__file__).with_name('baseline_inference.py'), folder / 'inference.py')
-        info = {'method': method, 'architecture': 'UNet2D', 'base_channels': checkpoint['config']['base_channels'], 'input_channels': list(b.MODALITIES), 'labels': {'0': 'background', '1': 'necrotic/non-enhancing core', '2': 'edema/infiltrated tissue', '3': 'enhancing tumor'}, 'preprocessing': b.PREPROCESS_VERSION, 'orientation': 'RAS', 'spacing_mm': [1, 1, 1], 'input_volume_shape': [240, 240, 155], 'normalization': 'nonzero z-score per patient and modality; zero background', 'input_precision': 'float16 cache rounding, converted to float32 for inference', 'selected_epoch': int(checkpoint['epoch']) + 1, 'validation_macro_dice': float(checkpoint['best']), 'checkpoint_sha256': b.file_sha256(checkpoint_path), 'weights_sha256': b.file_sha256(folder / 'weights.pt'), 'architecture_sha256': b.file_sha256(folder / 'model.py'), 'training_config': checkpoint['config']}
-        b.atomic_json(folder / 'model_info.json', info)
-        (folder / 'requirements.txt').write_text('torch>=2.5.1\nnumpy>=1.26\nnibabel>=5.2\n', encoding='utf-8')
-        (folder / 'README.md').write_text("# Saved brain tumor segmentation baseline\n\nRun from this folder, after installing requirements.txt:\n\n```python\nfrom inference import load_baseline, predict_nifti\nmodel, info = load_baseline('.', device='cpu')\nfiles = {'t1n': 'patient-t1n.nii.gz', 't1c': 'patient-t1c.nii.gz',\n         't2w': 'patient-t2w.nii.gz', 't2f': 'patient-t2f.nii.gz'}\nprediction = predict_nifti(model, files, 'prediction-RAS.nii.gz')\n```\n\nUse aligned, skull-stripped released BraTS images. No segmentation mask is needed.\nPrediction has shape X,Y,Z and labels 0/1/2/3. Its saved coordinates are RAS.\nFor refinement: logits, decoder_features = model(batch, return_features=True).\n", encoding='utf-8')
+        b.save_checkpoint(folder / "weights.pt", checkpoint["model"])
+        architecture = "from torch import nn\nimport torch\nimport numpy as np\n\n" + "\n\n".join(
+            inspect.getsource(item) for item in (b.slice_batch, b.ConvBlock, b.UNet2D)
+        )
+        (folder / "model.py").write_text(architecture, encoding="utf-8")
+        shutil.copyfile(Path(__file__).with_name("baseline_inference.py"), folder / "inference.py")
+        info = {"method": method, "architecture": "UNet2D", "base_channels": checkpoint["config"]["base_channels"],
+                "input_channels": list(b.MODALITIES), "labels": {"0": "background", "1": "necrotic/non-enhancing core",
+                "2": "edema/infiltrated tissue", "3": "enhancing tumor"},
+                "preprocessing": b.PREPROCESS_VERSION, "orientation": "RAS", "spacing_mm": [1, 1, 1],
+                "input_volume_shape": [240, 240, 155], "normalization": "nonzero z-score per patient and modality; zero background",
+                "input_precision": "float16 cache rounding, converted to float32 for inference",
+                "selected_epoch": int(checkpoint["epoch"]) + 1, "validation_macro_dice": float(checkpoint["best"]),
+                "checkpoint_sha256": b.file_sha256(checkpoint_path), "weights_sha256": b.file_sha256(folder / "weights.pt"),
+                "architecture_sha256": b.file_sha256(folder / "model.py"), "training_config": {k: v for k, v in checkpoint["config"].items()
+                    if k not in ("train_ids", "validation_ids")}}
+        if checkpoint["config"].get("context_radius"):
+            info["context_radius"] = checkpoint["config"]["context_radius"]
+            info["input_slice_order"] = ["previous", "center", "next"]
+        b.atomic_json(folder / "model_info.json", info)
+        (folder / "requirements.txt").write_text("torch>=2.5.1\nnumpy>=1.26\nnibabel>=5.2\n", encoding="utf-8")
+        (folder / "README.md").write_text(
+            "# Saved brain tumor segmentation baseline\n\n"
+            "Run from this folder, after installing requirements.txt:\n\n"
+            "```python\nfrom inference import load_baseline, predict_nifti\n"
+            "model, info = load_baseline('.', device='cpu')\n"
+            "files = {'t1n': 'patient-t1n.nii.gz', 't1c': 'patient-t1c.nii.gz',\n"
+            "         't2w': 'patient-t2w.nii.gz', 't2f': 'patient-t2f.nii.gz'}\n"
+            "prediction = predict_nifti(model, files, 'prediction-RAS.nii.gz')\n```\n\n"
+            "Use aligned, skull-stripped released BraTS images. No segmentation mask is needed.\n"
+            "Prediction has shape X,Y,Z and labels 0/1/2/3. Its saved coordinates are RAS.\n"
+            "For refinement: logits, decoder_features = model(batch, return_features=True).\n",
+            encoding="utf-8")
+        # Verify the exported architecture and weights can be reloaded immediately.
         load_baseline(folder)
-        archive = shutil.make_archive(str(folder), 'zip', root_dir=folder)
-        print('Saved reusable model:', folder)
-        print('Shareable ZIP:', archive)
+        archive = shutil.make_archive(str(folder), "zip", root_dir=folder)
+        print("Saved reusable model:", folder)
+        print("Shareable ZIP:", archive)
         return folder
 
     def load_saved_baseline(self, method='source'):

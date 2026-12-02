@@ -27,7 +27,10 @@ def load_baseline(model_folder, device="cpu"):
     specification = importlib.util.spec_from_file_location("exported_unet", architecture_path)
     architecture = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(architecture)
-    model = architecture.UNet2D(base_channels=info["base_channels"])
+    options = {"context_radius": info["context_radius"]} if info.get("context_radius") else {}
+    model = architecture.UNet2D(base_channels=info["base_channels"], **options)
+    if options:
+        model.prepare_slice_batch = architecture.slice_batch
     model.load_state_dict(torch.load(weights_path, map_location="cpu", weights_only=True))
     model.to(torch.device(device)).eval()
     return model, info
@@ -74,7 +77,11 @@ def predict_nifti(model, file_paths, output_path, batch_size=4):
     device = next(model.parameters()).device
     model.eval()
     for start in range(0, len(slices), batch_size):
-        batch = torch.from_numpy(np.ascontiguousarray(slices[start:start + batch_size])).to(device)
+        if getattr(model, "context_radius", 0):
+            inputs = model.prepare_slice_batch(slices, start, start + batch_size, model.context_radius)
+        else:
+            inputs = np.ascontiguousarray(slices[start:start + batch_size])
+        batch = torch.from_numpy(inputs).to(device)
         with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
             logits = model(batch)
         prediction[start:start + len(batch)] = logits.argmax(1).cpu().numpy().astype(np.uint8)

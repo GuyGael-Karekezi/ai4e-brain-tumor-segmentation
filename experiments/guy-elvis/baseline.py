@@ -131,13 +131,35 @@ def slice_index(frame, cache_root):
                             "tumor_pixels": int(np.count_nonzero(y[z]))})
     return pd.DataFrame(records)
 
+def atomic_npy(path, array):
+    temporary = Path(path).with_name(Path(path).name + ".tmp")
+    with open(temporary, "wb") as stream:
+        np.save(stream, array)
+    os.replace(temporary, path)
+
+
+def slice_batch(images, start, stop, context_radius=0):
+    """Read Z,C,X,Y slices and concatenate neighboring views along C."""
+    if context_radius == 0:
+        return np.array(images[start:stop], dtype=np.float32, copy=True)
+    centers = np.arange(start, min(stop, len(images)))
+    return np.concatenate([
+        images[np.clip(centers + offset, 0, len(images) - 1)]
+        for offset in range(-context_radius, context_radius + 1)
+    ], axis=1, dtype=np.float32)
+
+
+
 class SliceDataset(Dataset):
-    def __init__(self, index, cache_root, augment=False, max_open_patients=8):
+    def __init__(self, index, cache_root, augment=False, max_open_patients=8, weight_root=None,
+                 context_radius=0):
         self.rows = list(index[["patient_id", "slice"]].itertuples(index=False, name=None))
         self.cache_root = Path(cache_root)
         self.augment = augment
         self.max_open_patients = max_open_patients
         self.open_arrays = OrderedDict()
+        self.weight_root = Path(weight_root) if weight_root is not None else None
+        self.context_radius = context_radius
 
     def __len__(self):
         return len(self.rows)
@@ -149,26 +171,37 @@ class SliceDataset(Dataset):
             self.open_arrays[pid] = (
                 np.load(directory / "images.npy", mmap_mode="r"),
                 np.load(directory / "mask.npy", mmap_mode="r"),
+                np.load(self.weight_root / f"{pid}.npy", mmap_mode="r")
+                if self.weight_root is not None else None,
             )
             if len(self.open_arrays) > self.max_open_patients:
                 self.open_arrays.popitem(last=False)
         self.open_arrays.move_to_end(pid)
-        images, masks = self.open_arrays[pid]
+        images, masks, weights = self.open_arrays[pid]
         # Copies protect the read-only mmap from in-place augmentation.
-        x = np.array(images[int(z)], dtype=np.float32, copy=True)
+        x = slice_batch(images, int(z), int(z) + 1, self.context_radius)[0]
         y = np.array(masks[int(z)], dtype=np.int64, copy=True)
+        w = np.array(weights[int(z)], dtype=np.float32, copy=True) if weights is not None else None
         if self.augment:
             for axis in (1, 2):
                 if np.random.random() < 0.5:
                     x = np.flip(x, axis=axis)
                     y = np.flip(y, axis=axis - 1)
+                    if w is not None:
+                        w = np.flip(w, axis=axis - 1)
             k = np.random.randint(4)
             x, y = np.rot90(x, k, (1, 2)), np.rot90(y, k, (0, 1))
+            if w is not None:
+                w = np.rot90(w, k, (0, 1))
             # Intensity changes affect MRI only and preserve zero background.
             foreground = x != 0
             x = x * np.random.uniform(0.9, 1.1)
             x = x + foreground * np.random.uniform(-0.1, 0.1)
-        return torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)), torch.from_numpy(np.ascontiguousarray(y))
+        batch = (torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)),
+                 torch.from_numpy(np.ascontiguousarray(y)))
+        if w is not None:
+            return (*batch, torch.from_numpy(np.ascontiguousarray(w)))
+        return batch
 
 class BalancedSliceSampler(Sampler):
     """Exactly half positive slices per epoch, replacement allowed; seed+epoch."""
@@ -192,10 +225,12 @@ class BalancedSliceSampler(Sampler):
         generator.shuffle(indices)
         return iter(indices.tolist())
 
-def make_loader(index, cache_root, batch_size, samples_per_epoch, seed, augment=True):
+def make_loader(index, cache_root, batch_size, samples_per_epoch, seed, augment=True,
+                weight_root=None, context_radius=0):
     sampler = BalancedSliceSampler(index, samples_per_epoch, seed)
     # num_workers=0 works in Windows notebooks and allows epoch-boundary RNG restore.
-    return DataLoader(SliceDataset(index, cache_root, augment), batch_size=batch_size,
+    return DataLoader(SliceDataset(index, cache_root, augment, weight_root=weight_root,
+                                   context_radius=context_radius), batch_size=batch_size,
                       sampler=sampler, num_workers=0, pin_memory=torch.cuda.is_available())
 
 class ConvBlock(nn.Module):
@@ -212,10 +247,11 @@ class ConvBlock(nn.Module):
         return self.layers(x)
 
 class UNet2D(nn.Module):
-    def __init__(self, base_channels=32):
+    def __init__(self, base_channels=32, context_radius=0):
         super().__init__()
+        self.context_radius = context_radius
         widths = [base_channels * 2**i for i in range(5)]
-        self.encoders = nn.ModuleList([ConvBlock(4, widths[0])] +
+        self.encoders = nn.ModuleList([ConvBlock(4 * (2 * context_radius + 1), widths[0])] +
             [ConvBlock(widths[i-1], widths[i]) for i in range(1, 5)])
         self.pool = nn.MaxPool2d(2)
         self.up = nn.ModuleList([nn.ConvTranspose2d(widths[i], widths[i-1], 2, 2)
@@ -236,10 +272,14 @@ class UNet2D(nn.Module):
         logits = self.classifier(x)
         return (logits, x) if return_features else logits
 
-def dice_ce_loss(logits, target):
+def dice_ce_loss(logits, target, pixel_weights=None):
     """Foreground soft Dice + four-class CE, each with weight 1; logits input."""
     logits = logits.float()
-    ce = nn.functional.cross_entropy(logits, target.long())
+    if pixel_weights is None:
+        ce = nn.functional.cross_entropy(logits, target.long())
+    else:
+        ce_map = nn.functional.cross_entropy(logits, target.long(), reduction="none")
+        ce = (ce_map * pixel_weights).sum() / pixel_weights.sum()
     probabilities = logits.softmax(dim=1)[:, 1:]
     truth = nn.functional.one_hot(target.long(), num_classes=4).movedim(-1, 1)[:, 1:].float()
     axes = (0, 2, 3)
@@ -248,16 +288,18 @@ def dice_ce_loss(logits, target):
     dice_loss = 1 - ((2 * intersection + 1e-5) / (denominator + 1e-5)).mean()
     return ce + dice_loss
 
+@torch.inference_mode()
 def predict_patient(model, patient_dir, device, batch_size=8):
     model.eval()
     x = np.load(Path(patient_dir) / "images.npy", mmap_mode="r")
     prediction = np.empty((x.shape[0], *x.shape[2:]), dtype=np.uint8)
     for start in range(0, len(x), batch_size):
-        batch = torch.from_numpy(np.array(x[start:start+batch_size], dtype=np.float32)).to(device)
+        batch = torch.from_numpy(slice_batch(x, start, start + batch_size,
+                                             getattr(model, "context_radius", 0))).to(device)
         with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
             logits = model(batch)
         prediction[start:start+len(batch)] = logits.argmax(1).cpu().numpy().astype(np.uint8)
-    return prediction
+    return prediction  # Z,X,Y, still in RAS orientation
 
 def binary_dice(prediction, truth):
     denominator = int(prediction.sum()) + int(truth.sum())
@@ -329,7 +371,8 @@ def summarize_metrics(frame):
     return result
 
 def evaluate(model, frame, cache_root, device, batch_size=8, detailed=False,
-             output_dir=None, save_predictions=False, small_max_mm3=1000, small_coverage=0.1):
+             output_dir=None, save_predictions=False, small_max_mm3=1000, small_coverage=0.1,
+             count_false_components=False):
     rows = []
     if output_dir is not None:
         Path(output_dir).mkdir(parents=True, exist_ok=True)
@@ -352,6 +395,11 @@ def evaluate(model, frame, cache_root, device, batch_size=8, detailed=False,
         rows.append({"patient_id": pid, "inference_seconds": seconds,
                      **patient_metrics(prediction, truth, spacing_zxy, detailed,
                                        small_max_mm3, small_coverage)})
+        if count_false_components:
+            for name, values in REGIONS.items():
+                components, count = ndi.label(np.isin(prediction, values), structure=np.ones((3, 3, 3)))
+                overlapping = np.unique(components[np.isin(truth, values)])
+                rows[-1][f"false_components_{name}"] = count - np.count_nonzero(overlapping)
         if save_predictions:
             import nibabel as nib
             image = nib.Nifti1Image(np.moveaxis(prediction, 0, -1), np.array(metadata["ras_affine"]))
@@ -359,6 +407,9 @@ def evaluate(model, frame, cache_root, device, batch_size=8, detailed=False,
             nib.save(image, Path(output_dir) / f"{pid}-prediction-RAS.nii.gz")
     metrics = pd.DataFrame(rows)
     summary = summarize_metrics(metrics)
+    if count_false_components:
+        for name in REGIONS:
+            summary[f"false_components_{name}_per_patient"] = float(metrics[f"false_components_{name}"].mean())
     summary["mean_inference_seconds"] = float(metrics.inference_seconds.mean())
     if output_dir is not None:
         metrics.to_csv(Path(output_dir) / "per_patient.csv", index=False)
@@ -468,11 +519,12 @@ def fit(model, loader, validation_frame, cache_root, device, run_dir, config,
             torch.cuda.synchronize()
         started, total, examples = time.perf_counter(), 0.0, 0
         epoch_lr = optimizer.param_groups[0]["lr"]
-        for step, (x, y) in enumerate(loader, 1):
+        for step, (x, y, *extra) in enumerate(loader, 1):
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            weights = extra[0].to(device, non_blocking=True) if extra else None
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
-                loss = dice_ce_loss(model(x), y)
+                loss = dice_ce_loss(model(x), y, weights)
             if not torch.isfinite(loss):
                 raise FloatingPointError("Non-finite training loss")
             scaler.scale(loss).backward()
