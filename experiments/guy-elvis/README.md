@@ -11,6 +11,8 @@ were supplied by the data preparation teammates.** Their work remains in the
 prepared arrays; it does not download, extract or preprocess the dataset.
 Inference reuses the agreed image orientation and intensity transform for a new case.
 
+For the presentation UI, download the [2D and 2.5D model bundle](https://drive.google.com/file/d/1xK_zbtIj_PzuC95EQpziOfMspq-3Lc8t/view?usp=drive_link) and follow the [local UI guide](ui/README.md). For the full set of independent experiments, see the [aggregate comparison](results/all_models_comparison.csv).
+
 These experiments are separate from the main notebook's runs. In particular, the
 results below include an already evaluated 19-patient **test** cohort. They must
 not be combined with the main project's validation-only tables or described as
@@ -218,7 +220,34 @@ settings. Installed shared `best.pt` checkpoints initialize or evaluate selected
 models; they do not represent the final optimizer state of an interrupted run.
 No long training or cache preparation runs automatically when importing a module.
 
+## Reproduce the follow-up experiments
+
+Run from this directory with the training requirements and the same prepared cache. Train the standard 20-patient control in `baseline.ipynb` first so the follow-up runs can check its complete training configuration. The source checkpoint can be trained locally or installed from the v1 baseline bundle. The two-model UI ZIP contains inference weights and is for prediction.
+
+| Experiment | Entry point |
+| --- | --- |
+| Size-weighted 2D | `python size_aware_experiment.py train --budget 20`, then repeat with `compare` |
+| Three-slice 2.5D | `python train_25d.py run` trains and compares against standard 2D |
+| 3D prediction filters | `python validate_postprocessing.py --model context_25d_ft_20` |
+| 2.5D small-component oversampling | [`train_25d_oversampling.ipynb`](train_25d_oversampling.ipynb) or `python train_25d_oversampling.py run` |
+
+Run the 2.5D filter comparison before comparing oversampling. To evaluate filters on standard 2D, pass `--model standard_ft_20`. The `run` actions save checkpoints and validation metrics in the configured output directory. Repeat a training action to resume an interrupted run. These follow-up entry points evaluate the African validation partition.
+
+The 2.5D runs start from the same source weights in the centre-slice channels, with zero weights for the neighbouring slice inputs. The oversampler draws 50% tumour-free slices, 25% other positive slices, and 25% slices sampled via small 3D components (up to 1,000 mm³). The fixed volume-and-distance filter removes predicted components smaller than 3,000 mm³ and farther than 20 mm from the largest predicted component. The [local UI guide](ui/README.md) explains model loading and overlay coordinates.
+
 ## Recorded results
+
+The [full comparison](results/all_models_comparison.csv) adds the size-weighted 2D run, original and oversampled 2.5D, and the evaluated prediction filters. Each row identifies the dataset split and policy. Blank cells indicate unrecorded metrics.
+
+| 20-patient pipeline | African validation mean Dice | WT HD95 (mm) | Small WT / TC / ET components found |
+| --- | ---: | ---: | --- |
+| Standard 2D | 0.7998 | 32.74 | 4/14 · 12/17 · 15/20 |
+| Size-weighted 2D | 0.7978 | 34.16 | 4/14 · 12/17 · 14/20 |
+| Standard 2D + filter | 0.8014 | 24.05 | 4/14 · 12/17 · 15/20 |
+| Original 2.5D + filter | 0.8001 | 19.91 | 5/14 · 13/17 · 16/20 |
+| Oversampled 2.5D + filter | 0.7969 | 24.09 | 3/14 · 12/17 · 14/20 |
+
+WT, TC, and ET mean whole tumor, tumor core, and enhancing tumor. Lower HD95 is better. Filtered 2.5D is the demo default for the small-region and boundary objectives. Filtered 2D has the highest mean validation Dice. The later models were evaluated on validation only.
 
 [results.csv](results.csv) is the compact experiment index requested for this directory. It includes the dataset, validation/test split, evaluated patients and scans, WT/TC/ET/mean Dice, selected epoch, checkpoint path, seed, and split-manifest fingerprint. Source validation has 130 scans from 114 subjects; its Dice is averaged over scans. African validation and test each contain 19 patients, with separate rows for each model.
 
@@ -293,16 +322,15 @@ from the recorded patient evaluations above.
 
 ## Scope and future work
 
-Elvis's contribution here is baseline modeling, training, standard adaptation,
-evaluation integration and reproducible model handoff. Preprocessing and split
+Elvis's contribution here includes the 2D baseline, standard adaptation,
+size-weighted and 2.5D experiments, evaluation and model handoff. Preprocessing and split
 creation are credited to the data preparation teammates and are not reintroduced
 as independent work in this directory.
 
-The next comparison is standard fine-tuning versus size weighting alone,
-refinement alone, and both together, with matched labels, initial weights, updates
-and validation selection. Repeat seeds if resources permit and examine boundary
-errors and complete misses. Reference-derived size weights are training-only;
-reference masks must never become inference inputs.
+The [completion experiments](../completion/README.md) document the team's broader
+label-efficiency and size-aware ablations. Repeat seeds and examine boundary errors
+and complete misses to assess the stability of the results. The size-weighted
+experiments use reference masks only during training.
 
 The test results have already been examined. Further changes informed by them
 are exploratory on this cohort. Confirmatory conclusions require an appropriate
@@ -310,11 +338,9 @@ independent evaluation or predeclared resampling procedure.
 
 ## Publishing this contribution
 
-Commit this directory on a contributor branch and open a pull request. Leave the
-main notebook, shared preprocessing and root results tables unchanged. `models/`,
-new outputs and imaging data are ignored. Attach the versioned model ZIP to a
-GitHub Release or keep it on the shared Drive, then add its actual direct URL
-to `model_bundle_manifest.json` if an authenticated download is not required.
+Commit code and aggregate results from this directory on a contributor branch.
+`models/`, training outputs and imaging data are ignored. Keep the released
+inference bundles in the shared Drive or as separate release assets.
 
 GitHub blocks regular Git files larger than 100 MiB and warns above 50 MiB;
 the model bundle should remain a separate asset rather than a repository blob.

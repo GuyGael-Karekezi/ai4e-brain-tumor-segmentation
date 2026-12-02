@@ -10,9 +10,17 @@ Group 11 project for AI for Engineers. We train a model to outline tumor regions
 - Preprocessing, file checks, and the 2D source cache were completed. The notebook explains each step and its recorded output.
 - The source 2D U-Net reached **0.8545 mean Dice** on source validation at epoch 10. On the 19 African validation patients, it reached **0.7607 mean Dice** without African training.
 - Fine-tuning with 20 African patients reached **0.7799 mean Dice** on African validation, but its boundary error increased. A size-aware correction experiment performed worse and is recorded as a negative result.
-- The African test split is reserved for a final comparison after a method is selected.
+- The main notebook reports validation results. Guy Elvis's independent 2D baseline has already reported scores on the 19 African test patients. See the [completion experiment protocol](experiments/completion/README.md) for the team's separate comparison plan.
 
-These are **validation** results, not test results. Dice measures overlap; higher is better. The notebook explains all MRI and model terms in plain language.
+The scores above come from the main notebook's **validation** runs. Dice measures overlap. The independent runs below use their own checkpoints and training settings.
+
+## Independent training and local demo
+
+The [Guy Elvis experiments](experiments/guy-elvis/README.md) include source 2D, standard 5/10/20-patient fine-tuning, size-weighted 2D, three-slice 2.5D and small-component oversampling. The [comparison table](experiments/guy-elvis/results/all_models_comparison.csv) labels validation and test separately.
+
+For the UI, use the original 2.5D model with the fixed volume-and-distance filter as the default and the standard 20-patient 2D model as the comparison. On 19 African validation patients, filtered 2.5D achieved **19.91 mm whole-tumor HD95** and **0.8001 mean Dice**. Filtered 2D achieved **24.05 mm** and **0.8014**, respectively. The **0.7502 test Dice** belongs to the unfiltered 20-patient 2D checkpoint.
+
+Download the [two-model bundle on Google Drive](https://drive.google.com/file/d/1xK_zbtIj_PzuC95EQpziOfMspq-3Lc8t/view?usp=drive_link) and follow the [local UI setup guide](experiments/guy-elvis/ui/README.md). The ZIP includes the weights and a Python prediction interface. A prediction case needs four aligned BraTS-style NIfTI volumes.
 
 ## Where to find things
 
@@ -20,7 +28,8 @@ These are **validation** results, not test results. Dice measures overlap; highe
 - `data/processed/manifests/`: patient lists and fixed split assignments. Use these same splits for fair comparisons.
 - `data/processed/quality_control/`: saved file and geometry checks.
 - `results/`: compact CSV tables exported from the notebook's saved validation outputs. See its README for metric definitions and limits.
-- `experiments/guy-elvis/`: a separate place for Guy Elvis's baseline and other experiments; see its README before adding files.
+- `experiments/guy-elvis/`: independent training code, aggregate results, and local inference setup.
+- `experiments/completion/`: the group's label-efficiency and size-aware ablation protocol and runners.
 - `Report/main.tex` and `Report/references.bib`: report source.
 
 ## Data and model files
