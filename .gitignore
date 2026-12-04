@@ -30,3 +30,9 @@ __pycache__/
 /Report/*.log
 /Report/*.out
 /Report/*.pdf
+
+# Local web UI case data and generated outputs
+/experiments/guy-elvis/ui/sample_cases/
+/experiments/guy-elvis/ui/uploads/
+/experiments/guy-elvis/ui/predictions/
+

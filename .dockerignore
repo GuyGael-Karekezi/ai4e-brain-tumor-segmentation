@@ -1,0 +1,15 @@
+.git
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.env
+**/.env.*
+**/*.nii
+**/*.nii.gz
+**/*.zip
+**/*.pt
+**/*.pth
+**/*.ckpt
+**/sample_cases
+**/uploads
+**/predictions

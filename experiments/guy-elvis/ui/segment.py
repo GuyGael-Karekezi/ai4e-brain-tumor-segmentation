@@ -1,16 +1,19 @@
 """Local segmentation API and command line for the two exported U-Nets."""
 
 import argparse
+import sys
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 from scipy import ndimage as ndi
 
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
 from baseline_inference import load_baseline, predict_nifti
 
 
-ROOT = Path(__file__).resolve().parent.parent
 MODELS = {"2d": "standard_ft_20", "2.5d": "context_25d_ft_20"}
 MODALITIES = ("t1n", "t1c", "t2w", "t2f")
 
@@ -76,3 +79,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

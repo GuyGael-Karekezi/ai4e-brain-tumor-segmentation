@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroSeg · BraTS-Africa Tumour Segmentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Clean Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.2 6 .5.4.8 1 .8 1.6V19a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.4c0-.6.3-1.2.8-1.6A7 7 0 0 0 12 3Z"/>
+            <path d="M9 10h6M12 7v6"/>
+          </svg>
+        </div>
+        <div class="brand-title">NeuroSeg <span class="badge-cohort">BraTS-Africa</span></div>
+      </div>
+
+      <div class="view-mode-group" role="group" aria-label="Viewport mode">
+        <button class="seg-btn active" data-view-mode="single">Single View</button>
+        <button class="seg-btn" data-view-mode="compare-models">2.5D vs 2D</button>
+        <button class="seg-btn" data-view-mode="compare-filter">Filtered vs Raw</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-benchmarks" class="btn-secondary">Cohort Results</button>
+        <button id="btn-upload" class="btn-primary">+ Upload Case</button>
+      </div>
+    </header>
+
+    <!-- 2-Column Video-Ready Workspace -->
+    <main class="workspace">
+      <!-- Focused Left Control Rail -->
+      <aside class="panel left-rail">
+        <section class="control-group">
+          <div class="group-header"><span>Patient Case</span></div>
+          <select id="case-select" class="select-input"></select>
+          <button id="btn-run-predict" class="btn-accent full-width">
+            <span id="predict-btn-label">Run Segmentation</span>
+          </button>
+        </section>
+
+        <section class="control-group">
+          <div class="group-header"><span>Model</span></div>
+          <div class="segmented-2">
+            <button class="seg-choice active" data-model="2.5d">
+              <strong>2.5D U-Net</strong>
+              <span>3-slice context</span>
+            </button>
+            <button class="seg-choice" data-model="2d">
+              <strong>2D U-Net</strong>
+              <span>Single slice</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-group">
+          <div class="group-header">
+            <span>Post-Processing</span>
+            <span id="filter-pill" class="mono-tag hidden"></span>
+          </div>
+          <div class="segmented-2">
+            <button class="seg-choice active" data-mask-mode="filtered">
+              <strong>Filtered</strong>
+              <span>Cleaned</span>
+            </button>
+            <button class="seg-choice" data-mask-mode="raw">
+              <strong>Raw</strong>
+              <span>Unfiltered</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-group">
+          <div class="group-header"><span>MRI Sequence</span></div>
+          <div class="modality-grid">
+            <button class="mod-btn active" data-modality="t2f">T2-FLAIR</button>
+            <button class="mod-btn" data-modality="t1c">T1c</button>
+            <button class="mod-btn" data-modality="t2w">T2w</button>
+            <button class="mod-btn" data-modality="t1n">T1n</button>
+          </div>
+        </section>
+
+        <section class="control-group">
+          <div class="group-header">
+            <span>Tumour Regions</span>
+            <span id="val-opacity" class="mono-val">60%</span>
+          </div>
+          <input id="slider-opacity" type="range" min="0" max="100" value="60" title="Mask Opacity" />
+          <div class="legend-list">
+            <button class="legend-item active" data-label="1" title="Click to toggle">
+              <span class="swatch swatch-1"></span>
+              <span>Necrotic / Core</span>
+              <span class="mono-val legend-vol" id="stat-l1-vol">—</span>
+            </button>
+            <button class="legend-item active" data-label="2" title="Click to toggle">
+              <span class="swatch swatch-2"></span>
+              <span>Oedema</span>
+              <span class="mono-val legend-vol" id="stat-l2-vol">—</span>
+            </button>
+            <button class="legend-item active" data-label="3" title="Click to toggle">
+              <span class="swatch swatch-3"></span>
+              <span>Enhancing</span>
+              <span class="mono-val legend-vol" id="stat-l3-vol">—</span>
+            </button>
+          </div>
+          <div class="summary-strip">
+            <span>Whole Tumour</span>
+            <strong class="mono-val" id="stat-wt-vol">—</strong>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Hero Center Viewport -->
+      <section class="viewport-area">
+        <div id="canvas-grid" class="canvas-grid single">
+          <!-- Primary Pane -->
+          <div class="viewer-pane" id="pane-primary">
+            <div class="hud-top-left">
+              <span class="hud-badge strong" id="hud-case-a">—</span>
+              <span class="hud-badge model" id="hud-model-a">2.5D U-Net</span>
+              <span class="hud-badge filter" id="hud-filter-a">Filtered</span>
+              <span class="hud-badge" id="hud-mod-a">T2-FLAIR</span>
+            </div>
+            <div class="hud-top-right">
+              <span class="hud-badge mono" id="hud-slice-a">Z = 77 / 154</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-a" width="240" height="240"></canvas>
+              <div id="loading-overlay" class="loading-overlay hidden">
+                <div class="spinner"></div>
+                <div id="loading-text">Running U-Net inference…</div>
+              </div>
+            </div>
+            <div class="hud-bottom-left" id="hud-cursor-a"></div>
+            <div class="hud-bottom-right">Axial · RAS</div>
+          </div>
+
+          <!-- Secondary Comparison Pane -->
+          <div class="viewer-pane hidden" id="pane-secondary">
+            <div class="hud-top-left">
+              <span class="hud-badge strong" id="hud-case-b">—</span>
+              <span class="hud-badge model" id="hud-model-b">2D U-Net</span>
+              <span class="hud-badge filter" id="hud-filter-b">Filtered</span>
+              <span class="hud-badge" id="hud-mod-b">T2-FLAIR</span>
+            </div>
+            <div class="hud-top-right">
+              <span class="hud-badge mono" id="hud-slice-b">Z = 77 / 154</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-b" width="240" height="240"></canvas>
+            </div>
+            <div class="hud-bottom-left" id="hud-cursor-b"></div>
+            <div class="hud-bottom-right">Axial · RAS</div>
+          </div>
+        </div>
+
+        <!-- Clean Axial Scrubber -->
+        <div class="scrubber-bar">
+          <div class="scrubber-controls">
+            <button id="btn-prev-slice" class="icon-btn" title="Previous slice">◀</button>
+            <span class="mono-val slice-readout" id="slice-label">Slice 77 / 154</span>
+            <button id="btn-next-slice" class="icon-btn" title="Next slice">▶</button>
+            <button id="btn-peak-slice" class="btn-secondary small">Peak Tumour Slice</button>
+          </div>
+          <div class="sparkline-slider-wrap">
+            <canvas id="sparkline-canvas" width="600" height="26"></canvas>
+            <input id="slider-slice" type="range" min="0" max="154" value="77" />
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Cohort Results Modal -->
+  <div id="modal-benchmarks" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <div>
+          <h2>BraTS-Africa Cohort Results (n = 19)</h2>
+          <p>Source: BraTS 2023 (1,121 train / 130 val) → Fine-tuned on 20 BraTS-Africa patients</p>
+        </div>
+        <button class="icon-btn close-modal" data-close="modal-benchmarks">✕</button>
+      </div>
+      <div class="modal-body">
+        <h3>Validation Split (19 patients)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pipeline</th><th>Mean Dice</th><th>Dice (WT / TC / ET)</th><th>WT HD95 (mm)</th><th>Small components (WT / TC / ET)</th><th>False WT / case</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Standard 2D (20)</td><td>0.7998</td><td>0.815 / 0.787 / 0.798</td><td>32.74</td><td>4/14 · 12/17 · 15/20</td><td>14.16</td></tr>
+              <tr class="row-highlight"><td><strong>Standard 2D (20) + Distance Filter</strong></td><td><strong>0.8014</strong></td><td>0.818 / 0.788 / 0.799</td><td><strong>24.05</strong></td><td>4/14 · 12/17 · 15/20</td><td>6.37</td></tr>
+              <tr><td>Original 2.5D</td><td>0.7982</td><td>0.817 / 0.782 / 0.796</td><td>29.34</td><td>5/14 · 13/17 · 16/20</td><td>13.11</td></tr>
+              <tr class="row-highlight-primary"><td><strong>Original 2.5D + Distance Filter (Default)</strong></td><td><strong>0.8001</strong></td><td>0.821 / 0.783 / 0.796</td><td><strong>19.91</strong></td><td><strong>5/14 · 13/17 · 16/20</strong></td><td>6.11</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Test Split (19 separate patients · 2D Fine-Tuning Progression)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Model</th><th>Mean Dice</th><th>Dice (WT / TC / ET)</th><th>Finite HD95 mm (WT / TC / ET)</th><th>Small components (WT / TC / ET)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Source 2D</td><td>0.7243</td><td>0.837 / 0.685 / 0.651</td><td>10.04 / 12.22 / 9.45</td><td>4/17 · 4/8 · 12/25</td></tr>
+              <tr><td>2D fine-tuned on 5</td><td>0.7302</td><td>0.829 / 0.659 / 0.702</td><td>11.49 / 13.10 / 10.04</td><td>6/17 · 5/8 · 15/25</td></tr>
+              <tr><td>2D fine-tuned on 10</td><td>0.7376</td><td>0.833 / 0.678 / 0.702</td><td>13.66 / 13.05 / 9.79</td><td>7/17 · 6/8 · 16/25</td></tr>
+              <tr class="row-highlight"><td><strong>2D fine-tuned on 20</strong></td><td><strong>0.7502</strong></td><td>0.858 / 0.686 / 0.707</td><td>15.39 / 12.77 / 9.65</td><td>7/17 · 6/8 · 16/25</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload NIfTI Case Modal -->
+  <div id="modal-upload" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Upload BraTS-Style MRI Case</h2>
+          <p>Four aligned, skull-stripped NIfTI volumes (240 × 240 × 155, 1 mm spacing).</p>
+        </div>
+        <button class="icon-btn close-modal" data-close="modal-upload">✕</button>
+      </div>
+      <form id="upload-form" class="modal-body">
+        <label class="field-label">Case Identifier
+          <input type="text" name="case_name" class="text-input" placeholder="e.g. BraTS-SSA-Demo-01" required />
+        </label>
+        <div class="upload-grid">
+          <label class="field-label">Native T1 (t1n) <input type="file" name="t1n" accept=".nii,.nii.gz" required /></label>
+          <label class="field-label">Contrast T1 (t1c) <input type="file" name="t1c" accept=".nii,.nii.gz" required /></label>
+          <label class="field-label">T2 (t2w) <input type="file" name="t2w" accept=".nii,.nii.gz" required /></label>
+          <label class="field-label">T2-FLAIR (t2f) <input type="file" name="t2f" accept=".nii,.nii.gz" required /></label>
+        </div>
+        <div id="upload-error" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary close-modal" data-close="modal-upload">Cancel</button>
+          <button type="submit" class="btn-primary">Upload &amp; Load Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

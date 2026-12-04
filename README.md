@@ -22,6 +22,10 @@ For the UI, use the original 2.5D model with the fixed volume-and-distance filte
 
 Download the [two-model bundle on Google Drive](https://drive.google.com/file/d/1xK_zbtIj_PzuC95EQpziOfMspq-3Lc8t/view?usp=drive_link) and follow the [local UI setup guide](experiments/guy-elvis/ui/README.md). The ZIP includes the weights and a Python prediction interface. A prediction case needs four aligned BraTS-style NIfTI volumes.
 
+## ijulu UI
+
+The [ijulu UI](experiments/guy-elvis/ui/WEB_UI.md) adds a FastAPI server and browser viewer for the two shared research models. It supports four-modality NIfTI uploads, axial slice navigation, 2D/2.5D comparison, raw/filtered overlays, and volume statistics. Follow the linked guide to install the model bundle and run or containerise the app. MRI scans, predictions, credentials and model weights remain outside Git.
+
 ## Where to find things
 
 - `brain_tumor_segmentation_project.ipynb`: main notebook with code, saved outputs, figures, and explanations. Training switches are off by default.
@@ -37,3 +41,4 @@ Download the [two-model bundle on Google Drive](https://drive.google.com/file/d/
 Raw MRI scans, prepared image arrays, and trained model weights are intentionally excluded from Git. Each collaborator should obtain BraTS-GLI access through their own authorized Synapse account and obtain BraTS-Africa from the official TCIA collection. Put the BraTS-GLI ZIP in `data/` and African glioma patient folders in `data/raw/BraTS-Africa/95_Glioma/`. The notebook builds local caches under `~/AI4E_BraTS_cache/` and stores Colab checkpoints in Google Drive.
 
 Do not regenerate the saved patient splits. The manifest paths are relative to the project root, so each teammate can use their own local project folder. Do not commit access tokens, raw scans, caches, or model weights.
+
