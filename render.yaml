@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ijulu-ui
+    runtime: docker
+    branch: ijulu-ui
+    dockerContext: .
+    dockerfilePath: ./experiments/guy-elvis/ui/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DEMO_USERNAME
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: MODEL_BUNDLE_URL
+        sync: false
