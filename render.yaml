@@ -2,6 +2,7 @@ services:
   - type: web
     name: ijulu-ui
     runtime: docker
+    plan: free
     branch: ijulu-ui
     dockerContext: .
     dockerfilePath: ./experiments/guy-elvis/ui/Dockerfile
