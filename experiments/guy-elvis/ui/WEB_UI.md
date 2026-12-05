@@ -62,3 +62,15 @@ python experiments/guy-elvis/ui/smoke_test.py
 This starts an isolated local server with temporary sign-in credentials, checks model startup, page/API authentication, assets, invalid case IDs and invalid-upload cleanup, then stops its server. It does not run a full patient-volume prediction or assess clinical performance.
 
 Reference: [Render FastAPI deployment documentation](https://render.com/docs/deploy-fastapi).
+
+## Upload and overlay regression checks
+
+From the repository root, after installing the UI requirements:
+
+```console
+python -m unittest discover -s experiments/guy-elvis/ui/tests -v
+```
+
+These HTTP checks use synthetic MRI volumes and deterministic fake inference, without model weights or patient data. They cover malformed and truncated files, nonfinite voxels, canonical shape, spacing and alignment for each modality, cleanup of rejected uploads, and publication only after all four volumes pass validation. Equivalent grids with different stored orientations remain supported.
+
+The upload/predict/slice/force/slice check warms both raw and filtered overlay caches, forces changed predictions, and verifies that both displayed masks and statistics refresh. This is a regression check for request handling and caching; it does not run Docker or real model inference.

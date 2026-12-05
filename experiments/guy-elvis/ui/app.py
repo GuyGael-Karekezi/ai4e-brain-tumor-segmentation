@@ -7,7 +7,7 @@ import io
 import os
 import re
 import secrets
-import shutil
+import tempfile
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -188,12 +188,44 @@ async def protect_demo(request, call_next):
     return await call_next(request)
 
 
-def _remove_incomplete_upload(target_dir: Path) -> None:
-    root = UPLOADS_DIR.resolve()
-    target = target_dir.resolve()
-    if target == root or not target.is_relative_to(root):
-        raise RuntimeError("Upload cleanup path is outside the upload directory.")
-    shutil.rmtree(target)
+def _validate_case_volumes(files: Dict[str, Path]) -> None:
+    """Read every volume and check the grid required by model preprocessing."""
+    expected_shape = (240, 240, 155)
+    reference_affine = None
+    reference_modality = None
+    for modality in MODALITIES:
+        try:
+            image = nib.load(files[modality])
+            if not isinstance(image, (nib.Nifti1Image, nib.Nifti2Image)):
+                raise ValueError("Expected a NIfTI image.")
+            # Bound dimensions before reorientation can materialize voxel data.
+            if len(image.shape) != 3 or sorted(image.shape) != sorted(expected_shape):
+                raise ValueError(f"Expected canonical shape {expected_shape}, got {image.shape}.")
+            if image.get_data_dtype().kind not in "iuf":
+                raise ValueError("MRI voxel data must contain real numbers.")
+            if not np.isfinite(image.affine).all() or np.linalg.matrix_rank(image.affine[:3, :3]) != 3:
+                raise ValueError("The spatial affine must be finite and invertible.")
+            image = nib.as_closest_canonical(image)
+            if image.shape != expected_shape:
+                raise ValueError(f"Expected canonical shape {expected_shape}, got {image.shape}.")
+            spacing = image.header.get_zooms()[:3]
+            if not np.isfinite(spacing).all() or not np.allclose(spacing, (1, 1, 1)):
+                raise ValueError(f"Expected 1 mm voxel spacing, got {spacing}.")
+            if reference_affine is None:
+                reference_affine = image.affine.copy()
+                reference_modality = modality
+            elif not np.allclose(image.affine, reference_affine, atol=1e-5):
+                raise ValueError(f"Canonical grid does not match {reference_modality}; all four MRIs must be aligned.")
+            # Reading all voxels catches truncated/compressed payload errors that
+            # a valid header alone cannot reveal. Match inference's value checks.
+            volume = image.get_fdata(dtype=np.float32, caching="unchanged")
+            values = volume[volume != 0]
+            if not np.isfinite(volume).all() or not values.size or values.std() < 1e-6:
+                raise ValueError("MRI values must be finite with nonconstant, nonzero foreground.")
+        except MemoryError:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid {modality} MRI: {exc}") from exc
 
 
 class PredictRequest(BaseModel):
@@ -239,15 +271,19 @@ async def upload_case(
     label = re.sub(r"[^A-Za-z0-9_-]", "_", case_name.strip()).strip("-_")[:50] or "case"
     safe_name = f"{label}-{uuid.uuid4().hex[:12]}"
     target_dir = UPLOADS_DIR / safe_name
-    target_dir.mkdir(parents=True, exist_ok=False)
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     uploads = {"t1n": t1n, "t1c": t1c, "t2w": t2w, "t2f": t2f}
-    try:
+    # Stage outside the case directory so discovery and prediction cannot see
+    # a partially written or unvalidated case. Failed uploads are cleaned up.
+    with tempfile.TemporaryDirectory(prefix=".ijulu-upload-", dir=UPLOADS_DIR.parent) as directory:
+        staging_dir = Path(directory)
+        files = {}
         for mod, upload in uploads.items():
             filename = (upload.filename or "").lower()
             if not filename.endswith((".nii", ".nii.gz")):
                 raise HTTPException(status_code=400, detail="Upload NIfTI files ending in .nii or .nii.gz.")
             suffix = ".nii.gz" if filename.endswith(".nii.gz") else ".nii"
-            dest = target_dir / f"{safe_name}-{mod}{suffix}"
+            dest = staging_dir / f"{safe_name}-{mod}{suffix}"
             total = 0
             with dest.open("wb") as destination:
                 while chunk := await upload.read(1024 * 1024):
@@ -257,20 +293,12 @@ async def upload_case(
                     destination.write(chunk)
             if total == 0:
                 raise HTTPException(status_code=400, detail="MRI files must not be empty.")
-        mri = _load_canonical_mri(safe_name, "t2f")
-        if mri["shape"] != (240, 240, 155):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Expected canonical shape (240, 240, 155), got {mri['shape']}.",
-            )
-    except HTTPException:
-        VOLUME_CACHE.pop(f"{safe_name}:t2f", None)
-        _remove_incomplete_upload(target_dir)
-        raise
-    except Exception as exc:
-        VOLUME_CACHE.pop(f"{safe_name}:t2f", None)
-        _remove_incomplete_upload(target_dir)
-        raise HTTPException(status_code=400, detail=f"Invalid NIfTI upload: {exc}") from exc
+            files[mod] = dest
+        _validate_case_volumes(files)
+        if (target_dir.resolve().parent != UPLOADS_DIR.resolve()
+                or staging_dir.resolve().parent != UPLOADS_DIR.parent.resolve()):
+            raise RuntimeError("Upload staging path is outside the expected directory.")
+        staging_dir.rename(target_dir)
     return {"case_id": safe_name}
 
 
@@ -282,16 +310,21 @@ def run_prediction(req: PredictRequest):
     out_dir = PREDICTIONS_DIR / req.case_id / req.model
     raw_path = out_dir / "prediction_raw.nii.gz"
     filtered_path = out_dir / "prediction_filtered.nii.gz"
+    stats_key = f"{req.case_id}:{req.model}"
 
     t0 = time.perf_counter()
     cached = raw_path.exists() and filtered_path.exists() and not req.force
     if not cached:
         paths = predict_case(MODEL_CACHE[req.model], files, out_dir)
         raw_path, filtered_path = paths["raw"], paths["filtered"]
+        # Both files were replaced successfully. The next slice must load the
+        # new raw/filtered masks, including when missing outputs were regenerated.
+        for mode in ("raw", "filtered"):
+            VOLUME_CACHE.pop(f"mask:{req.case_id}:{req.model}:{mode}", None)
+        STATS_CACHE.pop(stats_key, None)
     elapsed = round(time.perf_counter() - t0, 2)
 
     mri = _load_canonical_mri(req.case_id, "t2f")
-    stats_key = f"{req.case_id}:{req.model}"
     if req.force or stats_key not in STATS_CACHE:
         raw_stats = _compute_mask_stats(raw_path, mri["shape"], mri["affine"])
         filt_stats = _compute_mask_stats(filtered_path, mri["shape"], mri["affine"])
