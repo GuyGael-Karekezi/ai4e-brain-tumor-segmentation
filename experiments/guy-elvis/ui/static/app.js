@@ -12,7 +12,13 @@ const state = {
   statsByModel: {},
   frameCache: new Map(),
   activeRequestId: 0,
+  predicting: false,
 };
+
+// A new prediction takes a few minutes on a small shared CPU (about 3.5 minutes
+// on Render Free). Saved results load in seconds. Predictions therefore start
+// only from the Run button, unless a saved result already exists.
+const EXPECTED_WAIT = "usually 3–4 minutes on the free server";
 
 const LABEL_COLORS = {
   1: [239, 68, 68],   // Necrotic / non-enhancing core (#EF4444)
@@ -214,47 +220,128 @@ function drawSparkline(counts) {
   }
 }
 
+function setPredictStatus(message, isError = false) {
+  const el = $("predict-status");
+  el.textContent = message || "";
+  el.classList.toggle("hidden", !message);
+  el.classList.toggle("error-text", isError);
+}
+
+function formatElapsed(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function caseEntry(caseId) {
+  return state.cases.find((c) => c.id === caseId);
+}
+
+function hasResult(caseId, modelName) {
+  if (state.statsByModel[`${caseId}:${modelName}`]) return true;
+  const entry = caseEntry(caseId);
+  return Boolean(entry && (modelName === "2.5d" ? entry.has_25d : entry.has_2d));
+}
+
+function modelsInView() {
+  return state.viewMode === "compare-models" ? ["2.5d", "2d"] : [state.model];
+}
+
+function missingModels() {
+  return modelsInView().filter((m) => !hasResult(state.caseId, m));
+}
+
+function showMissingHint() {
+  const missing = missingModels();
+  if (!state.caseId || !missing.length) {
+    setPredictStatus("");
+    return;
+  }
+  const names = missing.map((m) => m.toUpperCase()).join(" and ");
+  setPredictStatus(`No ${names} result for this case yet. Click Run Segmentation to start (${EXPECTED_WAIT} per model).`);
+}
+
 async function runPrediction(modelName, jumpToPeak = false) {
-  if (!state.caseId) return;
+  if (!state.caseId || state.predicting) return false;
+  state.predicting = true;
+  const caseId = state.caseId;
+  const label = `${modelName.toUpperCase()} U-Net on ${caseId}`;
+  const saved = hasResult(caseId, modelName);
+  const started = Date.now();
+  const tick = () => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    $("loading-text").textContent = saved
+      ? `Loading saved ${label}…`
+      : `Running ${label}… ${formatElapsed(seconds)} elapsed (${EXPECTED_WAIT}). Keep this page open.`;
+    $("predict-btn-label").textContent = saved ? "Loading…" : `Running… ${formatElapsed(seconds)}`;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
   $("loading-overlay").classList.remove("hidden");
-  $("loading-text").textContent = `Running ${modelName.toUpperCase()} U-Net on ${state.caseId}…`;
   $("btn-run-predict").disabled = true;
+  setPredictStatus("");
 
   try {
     const res = await fetch("/api/predict", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ case_id: state.caseId, model: modelName }),
+      body: JSON.stringify({ case_id: caseId, model: modelName }),
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.detail || `The server answered ${res.status}.`);
+    }
     const data = await res.json();
-    state.statsByModel[`${state.caseId}:${modelName}`] = data.stats;
+    state.statsByModel[`${caseId}:${modelName}`] = data.stats;
+    const entry = caseEntry(caseId);
+    if (entry) entry[modelName === "2.5d" ? "has_25d" : "has_2d"] = true;
     state.frameCache.clear();
 
-    if (jumpToPeak && data.stats?.[state.maskMode]?.peak_slice != null) {
-      state.z = data.stats[state.maskMode].peak_slice;
+    if (caseId === state.caseId) {
+      if (jumpToPeak && data.stats?.[state.maskMode]?.peak_slice != null) {
+        state.z = data.stats[state.maskMode].peak_slice;
+      }
+      updateStatsPanel();
+      await updateViewport();
     }
-    updateStatsPanel();
-    await updateViewport();
+    return true;
   } catch (err) {
     console.error(err);
+    const reason = err instanceof TypeError
+      ? "The connection to the server was lost. The server may have restarted; try again."
+      : err.message;
+    setPredictStatus(`${modelName.toUpperCase()} prediction failed: ${reason}`, true);
+    return false;
   } finally {
+    clearInterval(timer);
+    state.predicting = false;
     $("loading-overlay").classList.add("hidden");
     $("btn-run-predict").disabled = false;
+    $("predict-btn-label").textContent = "Run Segmentation";
   }
 }
 
-async function ensureComparisonModels() {
+// Load saved results for the models in view; never start a new prediction.
+async function loadSavedResults(jumpToPeak = false) {
   if (!state.caseId) return;
-  if (state.viewMode === "compare-models") {
-    for (const m of ["2.5d", "2d"]) {
-      if (!state.statsByModel[`${state.caseId}:${m}`]) {
-        await runPrediction(m, false);
-      }
+  for (const m of modelsInView()) {
+    if (hasResult(state.caseId, m) && !state.statsByModel[`${state.caseId}:${m}`]) {
+      await runPrediction(m, jumpToPeak && m === state.model);
     }
-  } else if (!state.statsByModel[`${state.caseId}:${state.model}`]) {
-    await runPrediction(state.model, false);
   }
+  updateStatsPanel();
+  await updateViewport();
+  showMissingHint();
+}
+
+// Run button: predict every model in view that has no result yet, or rerun the
+// selected model when all results already exist.
+async function runRequestedPredictions() {
+  const missing = missingModels();
+  const queue = missing.length ? missing : [state.model];
+  for (const m of queue) {
+    const ok = await runPrediction(m, m === state.model);
+    if (!ok) return; // Keep the error message visible.
+  }
+  showMissingHint();
 }
 
 function bindCanvasHover(canvasId, cursorId) {
@@ -290,8 +377,9 @@ async function init() {
   if (cases.length > 0) {
     state.caseId = cases[0].id;
     sel.value = state.caseId;
-    await updateViewport();
-    await runPrediction("2.5d", true);
+    await loadSavedResults(true);
+  } else {
+    setPredictStatus("Upload a case to begin.");
   }
 }
 
@@ -299,23 +387,17 @@ async function init() {
 $("case-select").addEventListener("change", async (e) => {
   state.caseId = e.target.value;
   updateStatsPanel();
-  await updateViewport();
-  await runPrediction(state.model, true);
+  await loadSavedResults(true);
 });
 
-$("btn-run-predict").addEventListener("click", () => runPrediction(state.model, false));
+$("btn-run-predict").addEventListener("click", () => runRequestedPredictions());
 
 document.querySelectorAll("[data-model]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     document.querySelectorAll("[data-model]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     state.model = btn.dataset.model;
-    if (!state.statsByModel[`${state.caseId}:${state.model}`]) {
-      await runPrediction(state.model, false);
-    } else {
-      updateStatsPanel();
-      await updateViewport();
-    }
+    await loadSavedResults(false);
   });
 });
 
@@ -343,8 +425,7 @@ document.querySelectorAll("[data-view-mode]").forEach((btn) => {
     document.querySelectorAll("[data-view-mode]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     state.viewMode = btn.dataset.viewMode;
-    await ensureComparisonModels();
-    await updateViewport();
+    await loadSavedResults(false);
   });
 });
 
@@ -433,8 +514,11 @@ $("upload-form").addEventListener("submit", async (e) => {
     opt.textContent = case_id;
     $("case-select").appendChild(opt);
     $("case-select").value = case_id;
+    state.cases.push({ id: case_id, name: case_id, source: "uploaded", has_25d: false, has_2d: false });
     state.caseId = case_id;
-    await runPrediction(state.model, true);
+    updateStatsPanel();
+    await updateViewport();
+    showMissingHint();
   } catch (err) {
     $("upload-error").textContent = err.message;
     $("upload-error").classList.remove("hidden");

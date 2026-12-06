@@ -17,3 +17,6 @@ services:
       # Keep display volumes for one case only, for headroom under 512 MB.
       - key: MAX_CACHED_CASES
         value: "1"
+      # Render Free has a small CPU share; extra PyTorch threads only contend.
+      - key: OMP_NUM_THREADS
+        value: "1"

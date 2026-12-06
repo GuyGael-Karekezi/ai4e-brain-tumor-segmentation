@@ -521,5 +521,8 @@ input[type="range"] {
 .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .error-text { color: #f87171; font-size: 12px; }
+.status-text { margin-top: 8px; font-size: 12px; line-height: 1.4; color: #94a3b8; }
+.status-text.error-text { color: #f87171; }
+#loading-text { text-align: center; max-width: 85%; }
 
 .hidden { display: none !important; }
