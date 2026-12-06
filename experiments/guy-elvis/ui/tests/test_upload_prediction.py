@@ -13,6 +13,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from collections import OrderedDict
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -84,7 +85,7 @@ class UploadPredictionRegressions(unittest.TestCase):
             SAMPLE_CASES_DIR=self.directory / "samples",
             UPLOADS_DIR=self.directory / "uploads",
             PREDICTIONS_DIR=self.directory / "predictions",
-            VOLUME_CACHE={}, STATS_CACHE={},
+            VOLUME_CACHE={}, STATS_CACHE={}, RECENT_CASES=OrderedDict(),
             MODEL_CACHE={"2d": object(), "2.5d": object()},
             MODEL_INFO={"2d": {"selected_epoch": 0}, "2.5d": {"selected_epoch": 0}},
         ))
@@ -178,7 +179,7 @@ class UploadPredictionRegressions(unittest.TestCase):
     def test_upload_predict_slice_force_slice_refreshes_both_cached_overlays(self):
         generation = 0
 
-        def fake_predict(model, files, output_dir):
+        def fake_predict(model, files, output_dir, batch_size=4):
             nonlocal generation
             generation += 1
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -232,6 +233,18 @@ class UploadPredictionRegressions(unittest.TestCase):
             status, _ = self.upload()
         self.assertEqual(status, 413)
         self.assert_not_published()
+
+    def test_volume_cache_keeps_only_recent_cases(self):
+        with patch.object(ui, "MAX_CACHED_CASES", 2):
+            for case_id in ("a", "b", "c"):
+                ui._touch_case(case_id)
+                ui.VOLUME_CACHE[f"{case_id}:t2f"] = {}
+                ui.VOLUME_CACHE[f"mask:{case_id}:2.5d:raw"] = np.zeros(1)
+            self.assertEqual(sorted(ui.VOLUME_CACHE),
+                             ["b:t2f", "c:t2f", "mask:b:2.5d:raw", "mask:c:2.5d:raw"])
+            ui._touch_case("b")
+            ui._touch_case("d")
+            self.assertEqual(sorted(ui.VOLUME_CACHE), ["b:t2f", "mask:b:2.5d:raw"])
 
 
 if __name__ == "__main__":

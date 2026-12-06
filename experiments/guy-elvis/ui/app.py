@@ -8,8 +8,10 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 import uuid
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, Optional
@@ -37,6 +39,14 @@ VOLUME_CACHE: Dict[str, dict] = {}
 STATS_CACHE: Dict[str, dict] = {}
 DEVICE = "cpu"
 MAX_UPLOAD_BYTES = 128 * 1024 * 1024
+# Memory controls for small hosts. One slice per forward pass keeps activation
+# memory low on CPU, and only the most recently viewed cases keep display
+# volumes in memory. One prediction runs at a time so concurrent requests
+# neither double peak memory nor split the CPUs.
+PREDICT_BATCH_SIZE = max(1, int(os.environ.get("PREDICT_BATCH_SIZE", "1")))
+MAX_CACHED_CASES = max(1, int(os.environ.get("MAX_CACHED_CASES", "2")))
+RECENT_CASES: "OrderedDict[str, None]" = OrderedDict()
+PREDICT_LOCK = threading.Lock()
 DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "")
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 if bool(DEMO_USERNAME) != bool(DEMO_PASSWORD):
@@ -87,7 +97,18 @@ def _get_case_files(case_id: str) -> Dict[str, Path]:
     raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found or incomplete.")
 
 
-def _load_canonical_mri(case_id: str, modality: str) -> nib.Nifti1Image:
+def _touch_case(case_id: str) -> None:
+    """Mark a case as recently viewed and drop cached volumes of older cases."""
+    RECENT_CASES.pop(case_id, None)
+    RECENT_CASES[case_id] = None
+    while len(RECENT_CASES) > MAX_CACHED_CASES:
+        old_case, _ = RECENT_CASES.popitem(last=False)
+        for key in [k for k in VOLUME_CACHE if k.startswith((f"{old_case}:", f"mask:{old_case}:"))]:
+            del VOLUME_CACHE[key]
+
+
+def _load_canonical_mri(case_id: str, modality: str) -> dict:
+    _touch_case(case_id)
     cache_key = f"{case_id}:{modality}"
     if cache_key in VOLUME_CACHE:
         return VOLUME_CACHE[cache_key]
@@ -96,14 +117,17 @@ def _load_canonical_mri(case_id: str, modality: str) -> nib.Nifti1Image:
     data = np.asarray(img.dataobj, dtype=np.float32)
     nonzero = data[data > 0]
     p1 = float(np.percentile(nonzero, 1)) if nonzero.size else 0.0
-    p99 = float(np.percentile(nonzero, 99.5)) if nonzero.size else 1.0
+    p99 = max(float(np.percentile(nonzero, 99.5)) if nonzero.size else 1.0, p1 + 1e-5)
+    del nonzero
+    # Cache the windowed 8-bit display volume (9 MB) instead of float32 data
+    # (36 MB). Each slice is identical to windowing the float32 slice on request.
+    display = (np.clip((data - p1) / (p99 - p1), 0.0, 1.0) * 255.0).astype(np.uint8)
     entry = {
-        "img": img,
-        "data": data,
+        "display": display,
         "shape": img.shape,
         "affine": img.affine,
         "p1": p1,
-        "p99": max(p99, p1 + 1e-5),
+        "p99": p99,
     }
     VOLUME_CACHE[cache_key] = entry
     return entry
@@ -313,15 +337,18 @@ def run_prediction(req: PredictRequest):
     stats_key = f"{req.case_id}:{req.model}"
 
     t0 = time.perf_counter()
-    cached = raw_path.exists() and filtered_path.exists() and not req.force
-    if not cached:
-        paths = predict_case(MODEL_CACHE[req.model], files, out_dir)
-        raw_path, filtered_path = paths["raw"], paths["filtered"]
-        # Both files were replaced successfully. The next slice must load the
-        # new raw/filtered masks, including when missing outputs were regenerated.
-        for mode in ("raw", "filtered"):
-            VOLUME_CACHE.pop(f"mask:{req.case_id}:{req.model}:{mode}", None)
-        STATS_CACHE.pop(stats_key, None)
+    with PREDICT_LOCK:
+        # Checked under the lock so a request that waited for an identical
+        # prediction reuses its output instead of running the model again.
+        cached = raw_path.exists() and filtered_path.exists() and not req.force
+        if not cached:
+            paths = predict_case(MODEL_CACHE[req.model], files, out_dir, batch_size=PREDICT_BATCH_SIZE)
+            raw_path, filtered_path = paths["raw"], paths["filtered"]
+            # Both files were replaced successfully. The next slice must load the
+            # new raw/filtered masks, including when missing outputs were regenerated.
+            for mode in ("raw", "filtered"):
+                VOLUME_CACHE.pop(f"mask:{req.case_id}:{req.model}:{mode}", None)
+            STATS_CACHE.pop(stats_key, None)
     elapsed = round(time.perf_counter() - t0, 2)
 
     mri = _load_canonical_mri(req.case_id, "t2f")
@@ -366,9 +393,7 @@ def get_slice(
     z = max(0, min(depth - 1, z))
 
     # Extract axial slice and apply identical RAS display transform (rot90 so anterior is up)
-    mri_slice = np.asarray(mri["data"][:, :, z], dtype=np.float32)
-    mri_norm = np.clip((mri_slice - mri["p1"]) / (mri["p99"] - mri["p1"]), 0.0, 1.0)
-    mri_u8 = np.rot90((mri_norm * 255.0).astype(np.uint8))
+    mri_u8 = np.rot90(mri["display"][:, :, z])
 
     mask_path = PREDICTIONS_DIR / case_id / model / f"prediction_{mask_mode}.nii.gz"
     mask_b64 = None

@@ -37,12 +37,19 @@ def load_baseline(model_folder, device="cpu"):
 
 
 def preprocess_mri(file_paths):
-    """Use the training normalization on four aligned released BraTS MRI volumes."""
+    """Use the training normalization on four aligned released BraTS MRI volumes.
+
+    Returns a float16 (C, X, Y, Z) array. Cache-based validation used float16
+    inputs, so each channel is normalized in float32 and stored directly in
+    float16 with the same rounding as before. Keeping a single float16 copy
+    instead of stacked float32 copies cuts peak memory from about 360 MB to
+    about 150 MB, which matters on small hosting instances.
+    """
     import nibabel as nib
     modalities = ("t1n", "t1c", "t2w", "t2f")
-    channels = []
+    images = None
     reference_shape, affine = None, None
-    for modality in modalities:
+    for index, modality in enumerate(modalities):
         image = nib.as_closest_canonical(nib.load(file_paths[modality]))
         if reference_shape is None:
             reference_shape, affine = image.shape, image.affine
@@ -50,18 +57,20 @@ def preprocess_mri(file_paths):
             raise ValueError("All four MRI modalities must be spatially aligned")
         if image.shape != (240, 240, 155) or not np.allclose(image.header.get_zooms()[:3], (1, 1, 1)):
             raise ValueError("Use aligned, skull-stripped 240x240x155 BraTS images at 1 mm spacing")
-        volume = image.get_fdata(dtype=np.float32)
+        volume = image.get_fdata(dtype=np.float32, caching="unchanged")
+        del image
         foreground = volume != 0
         values = volume[foreground]
         if not np.isfinite(volume).all() or not values.size or values.std() < 1e-6:
             raise ValueError(f"Invalid MRI values: {modality}")
-        normalized = np.zeros_like(volume)
-        normalized[foreground] = (values - values.mean()) / values.std()
-        channels.append(normalized)
-    # Match the inputs used by cache-based validation, including float16 rounding.
-    images = np.stack(channels).astype(np.float16).astype(np.float32)
-    if not np.isfinite(images).all():
-        raise ValueError("float16 conversion produced invalid MRI values")
+        del volume
+        if images is None:
+            images = np.zeros((len(modalities), *reference_shape), dtype=np.float16)
+        channel = images[index]
+        channel[foreground] = (values - values.mean()) / values.std()
+        del foreground, values
+        if not np.isfinite(channel).all():
+            raise ValueError("float16 conversion produced invalid MRI values")
     return images, affine
 
 
@@ -80,8 +89,9 @@ def predict_nifti(model, file_paths, output_path, batch_size=4):
         if getattr(model, "context_radius", 0):
             inputs = model.prepare_slice_batch(slices, start, start + batch_size, model.context_radius)
         else:
-            inputs = np.ascontiguousarray(slices[start:start + batch_size])
-        batch = torch.from_numpy(inputs).to(device)
+            inputs = slices[start:start + batch_size]
+        # Only the current batch is widened from float16 storage to float32.
+        batch = torch.from_numpy(np.ascontiguousarray(inputs, dtype=np.float32)).to(device)
         with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
             logits = model(batch)
         prediction[start:start + len(batch)] = logits.argmax(1).cpu().numpy().astype(np.uint8)

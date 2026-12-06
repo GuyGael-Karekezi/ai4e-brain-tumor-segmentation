@@ -14,3 +14,6 @@ services:
         sync: false
       - key: MODEL_BUNDLE_URL
         sync: false
+      # Keep display volumes for one case only, for headroom under 512 MB.
+      - key: MAX_CACHED_CASES
+        value: "1"

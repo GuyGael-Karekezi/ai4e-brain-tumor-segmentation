@@ -51,6 +51,8 @@ The server uses one worker and loads both models once. Network exposure through 
 
 On Render, select the existing repository and Docker runtime. Keep the repository root as the build context, and set the Dockerfile path to `experiments/guy-elvis/ui/Dockerfile`. Set the variables above and `/api/health` as the health-check path. Full-volume inference and filtering need substantially more memory than loading the model weights, so measure actual memory requirements before choosing resources. These files do not select or purchase a paid hosting plan.
 
+Memory: in a local measurement on a synthetic full-size case, one prediction peaked at about 400 MB of process memory. The previous code peaked at about 660 MB, with outputs identical. Preprocessing keeps one float16 copy of the four volumes, the model runs one slice at a time (`PREDICT_BATCH_SIZE`, default 1), the filter works inside the tumour's bounding box, and only the most recently viewed cases stay cached (`MAX_CACHED_CASES`, default 2). One prediction runs at a time. A 512 MB instance such as Render Free is still tight, so `render.yaml` sets `MAX_CACHED_CASES=1` for extra headroom.
+
 Container builds and cloud deployment still require a Docker-capable host and an accessible model bundle. Successful local API checks alone are not proof of cloud deployment.
 
 ## Smoke checks
