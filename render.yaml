@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: ijulu-ui
+    runtime: docker
+    plan: free
+    branch: ijulu-ui
+    dockerContext: .
+    dockerfilePath: ./experiments/guy-elvis/ui/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DEMO_USERNAME
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: MODEL_BUNDLE_URL
+        sync: false
+      # Keep display volumes for one case only, for headroom under 512 MB.
+      - key: MAX_CACHED_CASES
+        value: "1"
+      # Render Free has a small CPU share; extra PyTorch threads only contend.
+      - key: OMP_NUM_THREADS
+        value: "1"

@@ -1,0 +1,57 @@
+{
+  "filename": "brain_tumor_ui_models.zip",
+  "bytes": 14441104,
+  "sha256": "e7134a842079e0e63289436a04dda2439293bdb9f54dba7bb8bd70f3b45efa27",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 3540,
+      "sha256": "1be3207db2b2876fb10a146cc81b1240a6e79b377e66ed924d5a7226b707f669"
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 50,
+      "sha256": "f154cdf342f0c20104a153f411d27748e5013f705bbf4a214846f741912f3ca4"
+    },
+    {
+      "path": "segment.py",
+      "bytes": 3473,
+      "sha256": "32502fa738eff2f2290dc0983eca23d9598aebd710984237468dfa659e787a64"
+    },
+    {
+      "path": "inference.py",
+      "bytes": 4522,
+      "sha256": "0126cb21fec6db098b8e52e2142cc492efa091bd29830deab72ad3c97da01d48"
+    },
+    {
+      "path": "models/standard_ft_20/model.py",
+      "bytes": 1853,
+      "sha256": "f29810c0239cadd7fb82c8850a4abbcfbc08d8b13f187d246db70dee299f0da9"
+    },
+    {
+      "path": "models/standard_ft_20/weights.pt",
+      "bytes": 7793954,
+      "sha256": "95fe64e2b0e195b842c2b31484409bbd9728313bad6ab3226fe7b368233da0ca"
+    },
+    {
+      "path": "models/standard_ft_20/model_info.json",
+      "bytes": 930,
+      "sha256": "8501f2de693a504735c04873a5f33e07ca382ec96f7d20a13dc2e78df9832eee"
+    },
+    {
+      "path": "models/context_25d_ft_20/model.py",
+      "bytes": 2450,
+      "sha256": "322982a9440597a4e7c173b340594029dfe2bd7e46aceaf99e9def736bb21a76"
+    },
+    {
+      "path": "models/context_25d_ft_20/weights.pt",
+      "bytes": 7798562,
+      "sha256": "ad77024d3a3b8f4dbf3dc5470a7ce7e09a22aa9cd730d9ec81fba6c17ce349e9"
+    },
+    {
+      "path": "models/context_25d_ft_20/model_info.json",
+      "bytes": 1027,
+      "sha256": "1c4b3245d6e820546085714f193de9ce364ba1fb73337276f36d73b78cf3d1d1"
+    }
+  ]
+}

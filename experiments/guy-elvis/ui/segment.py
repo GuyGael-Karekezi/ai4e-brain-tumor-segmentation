@@ -1,16 +1,19 @@
 """Local segmentation API and command line for the two exported U-Nets."""
 
 import argparse
+import sys
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 from scipy import ndimage as ndi
 
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
 from baseline_inference import load_baseline, predict_nifti
 
 
-ROOT = Path(__file__).resolve().parent.parent
 MODELS = {"2d": "standard_ft_20", "2.5d": "context_25d_ft_20"}
 MODALITIES = ("t1n", "t1c", "t2w", "t2f")
 
@@ -21,17 +24,31 @@ def load_model(choice, device="cpu"):
 
 
 def filter_mask(mask, spacing):
-    """Apply the validation rule to a complete 3D mask with matching axis spacing."""
-    components, count = ndi.label(mask > 0, structure=np.ones((3, 3, 3), dtype=bool))
+    """Apply the validation rule to a complete 3D mask with matching axis spacing.
+
+    Work happens inside the bounding box of the predicted tumour. Every
+    component, and the largest one, lies inside that box, and a box is convex,
+    so labels, sizes and distances match the full-volume computation exactly
+    while the label and distance arrays shrink to the box's size.
+    """
+    boxes = ndi.find_objects((mask > 0).astype(np.uint8))
+    if not boxes or boxes[0] is None:
+        return mask.copy()
+    box = boxes[0]
+    crop = mask[box]
+    components, count = ndi.label(crop > 0, structure=np.ones((3, 3, 3), dtype=bool))
     if count <= 1:
         return mask.copy()
     sizes = np.bincount(components.ravel())[1:] * np.prod(spacing)
     largest = int(np.argmax(sizes)) + 1
     distances = ndi.distance_transform_edt(components != largest, sampling=spacing)
     nearest = ndi.minimum(distances, labels=components, index=np.arange(1, count + 1))
+    del distances
     remove = (sizes < 3000.0) & (nearest > 20.0)
     remove[largest - 1] = False
-    return np.where(np.r_[False, remove][components], 0, mask)
+    cleaned = mask.copy()
+    cleaned[box] = np.where(np.r_[False, remove][components], 0, crop)
+    return cleaned
 
 
 def predict_case(model, files, output_dir, batch_size=4):
@@ -76,3 +93,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
