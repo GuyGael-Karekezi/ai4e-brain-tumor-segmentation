@@ -336,6 +336,32 @@ The test results have already been examined. Further changes informed by them
 are exploratory on this cohort. Confirmatory conclusions require an appropriate
 independent evaluation or predeclared resampling procedure.
 
+## Indaba reviewer follow-up
+
+The [Colab notebook](colab_reviewer_followup.ipynb) applies the same 3D
+volume-and-distance filter to the original source checkpoint and to six
+adapted checkpoints. Sections 1–3 and 10 score the source control.
+Section 11 audits the adapted checkpoints. Both splits have 19 patients.
+The adapted means average three seeds on the same patients.
+
+| Model | Validation WT HD95, raw → filtered (mm) | Test WT HD95, raw → filtered (mm) |
+| --- | ---: | ---: |
+| Source only | 27.64 → 17.10 | 10.04 → 10.01 |
+| Adapted 2D | 32.48 → 23.80 | 13.36 → 7.62 |
+| Adapted 2.5D | 29.22 → 19.61 | 12.42 → 7.23 |
+
+The filtered source checkpoint had the lowest validation mean. Both adapted
+models had lower filtered means on test. Filtering reduced the mean number
+of false whole-tumor components for every checkpoint on both splits. On test,
+removed voxels overlapped the expert whole-tumor mask on 41 voxels for source,
+2 for adapted 2D, and 6 for adapted 2.5D. Adapted voxel counts are pooled over
+seed–patient evaluations and may count the same patient more than once.
+
+See the [aggregate audit CSV](results/source_and_adapted_summary.csv) for
+per-run regional metrics, infinite HD95 counts, false component counts and
+expert-mask overlap. The thresholds were reused unchanged. Their original
+selection process is undocumented in the records we checked.
+
 ## Publishing this contribution
 
 Commit code and aggregate results from this directory on a contributor branch.
