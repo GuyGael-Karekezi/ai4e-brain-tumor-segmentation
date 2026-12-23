@@ -1,0 +1,17 @@
+# Indaba revision report
+
+| Concern | Evidence and change | Remaining work |
+| --- | --- | --- |
+| Filter source-only as a control | The original checkpoint bundle matched its recorded digest. The archived audit reports WT HD95 of 27.64 → 17.10 mm on validation and 10.04 → 10.01 mm on test. Both adapted filtered models had lower test means, while the filtered source model had the lowest validation mean. | Paired intervals require the private per-patient files. |
+| Filter threshold origin | The checked code fixes 3,000 mm³ and 20 mm. Available records do not establish the original selection rationale. The manuscript calls the validation evidence exploratory. The new validation-only sweep has a fixed grid and selection rule. | Execute the sweep on the saved or regenerated masks. A selected setting requires future confirmation. |
+| False detections and true tissue | The archived audit covers one source checkpoint and six adapted checkpoints on both 19-patient splits. It reports reduced false components and occasional removal of voxels inside an expert mask. Pooled counts are seed–patient evaluations. | Quantify sensitivity of this trade-off across the grid. |
+| Negative results | The manuscript says size weighting and oversampling failed to improve mean Dice in their single-run comparisons. | A repeated-seed negative result needs new runs. |
+| Label-budget nesting and uncertainty | The local source manifest has 1,251 scans from 1,133 subjects with no subject shared across the 1,121/130 scan partitions. The target manifest has 95 unique IDs split 57/19/19. The 5/10/20 fixed groups are nested and each includes all four represented centers. The 40-patient mean is 0.003 below the tolerance target and 0.013 below the full-pool mean. | The recorded per-draw outputs and 40/57 checkpoints were unavailable in the local inputs inspected. Draw-to-draw intervals and an uncertainty figure need those outputs. |
+| Lesion metrics | Added an adapter for the official BraTS 2023 SSA preset. Current manuscript results retain patient-volume metrics. | Run the adapter on each saved variant and validate the runtime and outputs before adding lesion results. |
+| Paired uncertainty | Added 10,000 patient-clustered paired bootstrap resamples for the seven contrasts, keeping a common patient sample across seeds. Failures and finite paired sample size are reported separately. | Execute on the private Section 10/11 exports. |
+| Stronger matched baseline | Local hardware is an RTX 2050 with 4 GB VRAM. A matched 3D source training and target adaptation run has not been completed. | Verify source data availability and allocate a suitable training runtime before making a controlled comparison. |
+| Compute efficiency | Added fixed-checkpoint timing, memory, parameter, and size instrumentation. | Record Colab hardware and measure both architectures. Training-time data require original logs or a timed run. |
+| Framing and layout | The revised manuscript states three research questions, distinguishes zero adaptation labels from target annotation requirements, and distinguishes the test comparison from follow-up on the same patients. | Sync the title and abstract in ChairingTool if the team adopts the revised metadata. |
+
+The public aggregate audit is in `experiments/guy-elvis/results/source_and_adapted_summary.csv`.
+Do not redistribute imaging data, masks, checkpoints, or patient-level exports.
