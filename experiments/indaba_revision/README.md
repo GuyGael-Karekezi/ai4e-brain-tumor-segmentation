@@ -83,3 +83,13 @@ python experiments/indaba_revision/lesion.py --metrics /path/to/metrics.py \
 
 The previously examined local test split is distinct from the challenge
 leaderboard cohort. Scores on it cannot be used to claim leaderboard rank.
+
+## Recorded annotation-budget draws
+
+`python experiments/indaba_revision/budgets.py recorded_draws.csv output_dir`
+requires the original regional Dice means for each draw, with columns
+`budget,draw,dice_WT,dice_TC,dice_ET`. It retains the 0.01 tolerance,
+reports the fraction of full-pool improvement recovered, and plots the
+individual draws and descriptive t intervals. These intervals summarize
+three runs and mix adaptation-subset and training variation. They are
+not patient-bootstrap confidence intervals.
