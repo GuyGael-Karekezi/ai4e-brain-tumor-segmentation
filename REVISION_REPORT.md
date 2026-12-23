@@ -13,5 +13,5 @@
 | Compute efficiency | Added fixed-checkpoint timing, memory, parameter, and size instrumentation. | Record Colab hardware and measure both architectures. Training-time data require original logs or a timed run. |
 | Framing and layout | The revised manuscript states three research questions, distinguishes zero adaptation labels from target annotation requirements, and distinguishes the test comparison from follow-up on the same patients. | Sync the title and abstract in ChairingTool if the team adopts the revised metadata. |
 
-The public aggregate audit is in `experiments/guy-elvis/results/source_and_adapted_summary.csv`.
+The checked-in aggregate audit is in `experiments/guy-elvis/results/source_and_adapted_summary.csv`.
 Do not redistribute imaging data, masks, checkpoints, or patient-level exports.
