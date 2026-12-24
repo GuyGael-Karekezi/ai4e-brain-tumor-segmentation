@@ -46,6 +46,10 @@ def load_official(path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.pd = SimpleNamespace(DataFrame=ScorerFrame)
+    if not hasattr(np, "Inf"):
+        # Older surface-distance uses this alias when one mask is empty.
+        # This adapter runs in its own scoring process.
+        np.Inf = np.inf
     compute_surface_distances = module.surface_distance.compute_surface_distances
 
     def compute_binary_surface_distances(mask_gt, mask_pred, spacing_mm):
@@ -76,6 +80,18 @@ def main():
     rows = []
     with TemporaryDirectory() as tmp:
         pred_path, ref_path = Path(tmp) / "pred.nii.gz", Path(tmp) / "ref.nii.gz"
+        if args.smoke_test:
+            empty = np.zeros((16, 16, 16), dtype=np.uint8)
+            reference = empty.copy()
+            reference[4:10, 4:10, 4:10] = 3
+            nib.save(nib.Nifti1Image(empty, np.eye(4)), pred_path)
+            nib.save(nib.Nifti1Image(reference, np.eye(4)), ref_path)
+            missed = upstream.get_LesionWiseResults(str(pred_path), str(ref_path), "BraTS-SSA")
+            if (len(missed) != 3 or set(missed.Labels) != set(REGIONS)
+                    or not missed.LesionWise_Score_Dice.eq(0).all()
+                    or not missed.LesionWise_Score_HD95.eq(374).all()):
+                raise RuntimeError("Expected an official 374 mm penalty in every missed tumor region")
+            print("Empty-prediction penalty smoke test passed")
         for patient in ids:
             folder = args.cache / patient
             affine = np.asarray(json.loads((folder / "metadata.json").read_text())["ras_affine"])
