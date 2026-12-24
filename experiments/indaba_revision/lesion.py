@@ -27,6 +27,14 @@ def load_official(path):
         # The pinned evaluator appends a per-region DataFrame using pandas 1.x.
         pd.DataFrame.append = lambda frame, other: pd.concat([frame, other])
     spec.loader.exec_module(module)
+    compute_surface_distances = module.surface_distance.compute_surface_distances
+
+    def compute_binary_surface_distances(mask_gt, mask_pred, spacing_mm):
+        # The upstream scorer supplies binary masks cast to integer.
+        return compute_surface_distances(np.asarray(mask_gt, dtype=bool),
+                                         np.asarray(mask_pred, dtype=bool), spacing_mm)
+
+    module.surface_distance.compute_surface_distances = compute_binary_surface_distances
     return module
 
 
