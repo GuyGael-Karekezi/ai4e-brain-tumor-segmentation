@@ -1,0 +1,16 @@
+{
+  "gpu": "Tesla T4",
+  "torch_version": "2.14.1+cu130",
+  "patch": [
+    64,
+    64,
+    64
+  ],
+  "batch_size": 1,
+  "parameters": 1401908,
+  "archive_load_seconds": 15.49570686300001,
+  "source_cases_loaded": 3,
+  "timed_steps": 20,
+  "median_step_seconds": 0.02541985650003653,
+  "peak_allocated_gpu_mib": 202.62158203125
+}
