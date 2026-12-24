@@ -23,6 +23,9 @@ def load_official(path):
         raise ValueError("Expected the pinned upstream BraTS 2023 metrics.py Git blob")
     spec = importlib.util.spec_from_file_location("brats_2023_metrics", path)
     module = importlib.util.module_from_spec(spec)
+    if not hasattr(pd.DataFrame, "append"):
+        # The pinned evaluator appends a per-region DataFrame using pandas 1.x.
+        pd.DataFrame.append = lambda frame, other: pd.concat([frame, other])
     spec.loader.exec_module(module)
     return module
 
@@ -36,6 +39,7 @@ def main():
                         help="Directory of aligned Z,X,Y masks for one fixed model/variant")
     parser.add_argument("--split", choices=("validation", "test"), required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--smoke-test", action="store_true", help="Score one case, without writing results")
     args = parser.parse_args()
     upstream = load_official(args.metrics)
     cohort = pd.read_csv(args.cohort)
@@ -60,6 +64,11 @@ def main():
                 rows.append(dict(split=args.split, patient_id=patient, **row,
                                  complete_region_miss=bool(np.isin(truth, labels).any()
                                                            and not np.isin(prediction, labels).any())))
+            if args.smoke_test:
+                if len(scores) != 3 or set(scores.Labels) != set(REGIONS):
+                    raise RuntimeError("Expected one official score row for each tumor region")
+                print("Official evaluator smoke test passed")
+                return
     cases = pd.DataFrame(rows)
     args.out.mkdir(parents=True, exist_ok=True)
     cases.to_csv(args.out / "lesion_per_patient.csv", index=False)
