@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import nibabel as nib
 import numpy as np
@@ -16,6 +17,26 @@ UPSTREAM_BLOB = "e1a00f45c6d2602165c234aecd180bf552d5d8a2"
 REGIONS = {"WT": (1, 2, 3), "TC": (1, 3), "ET": (3,)}
 
 
+class ScorerFrame(pd.DataFrame):
+    @property
+    def _constructor(self):
+        return ScorerFrame
+
+    def append(self, other):
+        return pd.concat([self, other])
+
+    def replace(self, to_replace, value, **kwargs):
+        # The upstream scorer replaces positive infinity with its HD95
+        # penalty. The matched lesion IDs are arrays, not scalar metrics.
+        lesion_ids = "predicted_lesion_numbers"
+        if lesion_ids in self.columns and to_replace == np.inf and not kwargs:
+            return self.assign(**{
+                column: self[column].replace(to_replace, value)
+                for column in self.columns if column != lesion_ids
+            })
+        return super().replace(to_replace, value, **kwargs)
+
+
 def load_official(path):
     payload = path.read_bytes()
     header = f"blob {len(payload)}\0".encode()
@@ -23,10 +44,8 @@ def load_official(path):
         raise ValueError("Expected the pinned upstream BraTS 2023 metrics.py Git blob")
     spec = importlib.util.spec_from_file_location("brats_2023_metrics", path)
     module = importlib.util.module_from_spec(spec)
-    if not hasattr(pd.DataFrame, "append"):
-        # The pinned evaluator appends a per-region DataFrame using pandas 1.x.
-        pd.DataFrame.append = lambda frame, other: pd.concat([frame, other])
     spec.loader.exec_module(module)
+    module.pd = SimpleNamespace(DataFrame=ScorerFrame)
     compute_surface_distances = module.surface_distance.compute_surface_distances
 
     def compute_binary_surface_distances(mask_gt, mask_pred, spacing_mm):
